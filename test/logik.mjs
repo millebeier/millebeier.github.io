@@ -496,6 +496,12 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   const v = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Paul", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 });
   const Y2 = L.rechne([...basis, v, E("zahlung", { ref: v.id, betrag: 15, tip: 3, wie: "wero" })]);
   const vv = Y2.verkaeufe.find(x => x.id === v.id);
+  // Überweisung mit Drénkgeld: erst nach „Ukomm“ in der Kasse, dann 54 + 6 (vom Nutzer, 29.11.: Colbach 60 € per Überweisung)
+  const zw = E("zahlung", { ref: lid, vor: true, betrag: 60, tip: 6, wie: "bank", wart: true });
+  const Yw = L.rechne([...basis, zw]);
+  ist("angekündigt: noch nicht bezahlt, nicht in der Kasse", [Yw.livraisons[0].vorbezahlt, Yw.kasse, Yw.trinkgeld], [0, 0, 0]);
+  const Yb = L.rechne([...basis, zw, E("zbest", { ref: zw.id })]);
+  ist("nach Ukomm: 54 bezahlt, 6 Drénkgeld, Kasse 60", [Yb.livraisons[0].vorbezahlt, Yb.livraisons[0].vorTip, Yb.kasse, Yb.trinkgeld], [54, 6, 60, 6]);
   ist("Verkauf: bezahlt 12, offen 0, Drénkgeld 3, Umsatz 12", [vv.bezahlt, vv.offen, vv.tip, Y2.personen.Jeff.umsatz, Y2.kasse], [12, 0, 3, 12, 15]);
 }
 

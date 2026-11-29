@@ -221,6 +221,9 @@ if (XLSX_JS && existsSync(XLSX_JS)) {
   // Überweisung an geplanter Bestellung: nicht in der roten Zahl an Ausstoend (steht nur bei Bestellungen; vom Nutzer gemeldet, Fassung 29.11. b)
   await p3.evaluate(() => { eintragen([{ art: "livraison", kunde: "Iwwerweiser", kontakt: "Laurent", aus: "Lager", datum: plusTage(heuteLux(), 5), posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18, rechnung: false }]);
     const L = Z.livraisons.find(x => x.kunde === "Iwwerweiser"); eintragen([{ art: "zahlung", ref: L.lid, vor: true, betrag: 18, wie: "bank", wart: true }]); render(); });
+  await p3.evaluate(() => { const L = Z.livraisons.find(x => x.kunde === "Iwwerweiser"); eintragen([{ art: "zahlung", ref: L.lid, vor: true, betrag: 2, wie: "bar" }]); });
+  await p3.evaluate(() => { const L = Z.livraisons.find(x => x.kunde === "Iwwerweiser"); const w = Z.wartend[0].e; eintragen([{ art: "storno", ref: w.id }, { art: "zahlung", ref: L.lid, vor: true, betrag: 20, tip: 4, wie: "bank", wart: true }]); TAB = "livraisons"; render(); });
+  ist("Hinweis zeigt Drénkgeld der angekündigten Überweisung", await p3.locator(".liv", { hasText: "Iwwerweiser" }).locator(".wartb").innerText(), t => t.includes("20 €") && t.includes("dovun 4 € Drénkgeld"));
   ist("Ausstoend-Zahl zählt angekündigte Überweisung einer geplanten Bestellung nicht", await p3.evaluate(() => [Z.wartend.length, (document.querySelector('#nav [data-tab="offen"] .badge') || {}).textContent || ""]), [1, ""]);
   await p3.close();
 }
