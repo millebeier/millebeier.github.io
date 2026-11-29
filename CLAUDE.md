@@ -447,7 +447,7 @@ Konto“ (WERO/Bar, die ich eingetragen habe) mit Knopf „Op den Millebéier-Ko
 Buchhaltung: Spalte „Op den Konto“ in Zuelungen (SumUp/Iwwerweisung = direkt), Liste/Excel-Blatt „Op den Konto“, „Nach net op den Konto“ je
 Person; 💡 nach 14 Tagen. Vom Nutzer schon entschieden: **mit Stichtag** (Zahlungen davor gelten als weitergegeben; zählt das Zahlungsdatum,
 nicht das Bestelldatum), Wortlaut **„op den Konto“** (nicht „op d'Konto“), in der Buchhaltung **nicht „Kassebuch“** schreiben. Offen: ob
-„Bei wiem ass d'Geld?“ im Zahlungsfenster nötig ist (sonst = wer einträgt).
+„Bei wiem ass d'Geld?“ im Zahlungsfenster nötig ist (sonst = wer einträgt). „Alles ›“ der Karte → Buchhaltung „Op den Konto“ (alle vier + bisherige Überweisungen); Karte zeigt nur meine, max. 5 (vorgeschlagen, Antwort offen).
 **Durchsicht aus Brauer-Sicht (17.11.2026), Antwort des Nutzers:** **Startseite und Reiter unten gebaut** (Fassung 17.11. a, siehe
 Aufbau). Später vielleicht: +6/+24-Knöpfe, Packs/Sonderpreise. **Abgelehnt** (vom Nutzer): Stand-Verkauf ohne
 Namen (Stand wird am Ende gesammelt unter Firma eingetragen), „Bargeld bei wem“, Fässer als Leihgut (sind keins), Rückgängig-Leiste,
