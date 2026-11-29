@@ -440,6 +440,14 @@ Script lief nicht, und damit auch kein automatisches Update. In Code auf einer Z
   (48 → 60 → 50, Verlauf; Gegenprobe gemacht).
 
 ## Ideen, nicht gebaut
+**„Op den Konto“ (vorgeschlagen 29.11.2026, Entwürfe als Bild gezeigt, NICHT bauen — Nutzer fragt erst die anderen):** WERO landet auf
+privaten Konten (Millebéier hat keine Nummer für WERO), Bar ebenso bei dem, der kassiert; weitergegeben wird später per Überweisung aufs
+Millebéier-Konto. Eingetragen wird weiter der **Zahltag des Clients** mit WERO/Bar. Vorschlag: Startseite-Karte „🏦 Bei dir, nach net op den
+Konto“ (WERO/Bar, die ich eingetragen habe) mit Knopf „Op den Millebéier-Konto iwwerwisen“ (anhaken, Datum, Text für die Bank kopieren);
+Buchhaltung: Spalte „Op den Konto“ in Zuelungen (SumUp/Iwwerweisung = direkt), Liste/Excel-Blatt „Op den Konto“, „Nach net op den Konto“ je
+Person; 💡 nach 14 Tagen. Vom Nutzer schon entschieden: **mit Stichtag** (Zahlungen davor gelten als weitergegeben; zählt das Zahlungsdatum,
+nicht das Bestelldatum), Wortlaut **„op den Konto“** (nicht „op d'Konto“), in der Buchhaltung **nicht „Kassebuch“** schreiben. Offen: ob
+„Bei wiem ass d'Geld?“ im Zahlungsfenster nötig ist (sonst = wer einträgt).
 **Durchsicht aus Brauer-Sicht (17.11.2026), Antwort des Nutzers:** **Startseite und Reiter unten gebaut** (Fassung 17.11. a, siehe
 Aufbau). Später vielleicht: +6/+24-Knöpfe, Packs/Sonderpreise. **Abgelehnt** (vom Nutzer): Stand-Verkauf ohne
 Namen (Stand wird am Ende gesammelt unter Firma eingetragen), „Bargeld bei wem“, Fässer als Leihgut (sind keins), Rückgängig-Leiste,
