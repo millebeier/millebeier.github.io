@@ -434,7 +434,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "29.11.2026 a";
+const FASSUNG = "29.11.2026 b";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -1549,7 +1549,7 @@ function render() {
   const [, kM, kT] = heuteLux().split("-").map(Number);
   $("#kalBtn").innerHTML = `<span class="kalic"><i>${KAL_MON[kM - 1]}</i><b>${kT}</b></span>` + (nKal ? `<span class="badge">${nKal}</span>` : "");
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("an", b.dataset.tab === tab));
-  const nOffen = Z.kaeufer.filter(k => k.offen > 0).length + Z.verkaeufe.filter(rechFehlt).length + (Z.wartend || []).filter(W => !W.v || W.v.offen <= 0).length; // auch fehlende Rechnungen und Überweisungen
+  const nOffen = Z.kaeufer.filter(k => k.offen > 0).length + Z.verkaeufe.filter(rechFehlt).length + (Z.wartend || []).filter(W => W.v && W.v.offen <= 0).length; // auch fehlende Rechnungen und Überweisungen — nur an Verkäufen; angekündigte Überweisungen geplanter Bestellungen stehen im Reiter Bestellungen (vom Nutzer gemeldet, Fassung 29.11. b)
   $('#nav [data-tab="offen"]').innerHTML = "<i>💶</i>Ausstoend" + (nOffen ? `<span class="badge">${nOffen}</span>` : "");
   renderSync();
   const nGeplant = Z.livraisons.filter(L => !L.verkauf).length;

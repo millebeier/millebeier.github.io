@@ -218,6 +218,10 @@ if (XLSX_JS && existsSync(XLSX_JS)) {
   await p3.fill("#zahlWieviel", "60"); await p3.click('#zahlWahl [data-wie="bar"]'); await warte(300);
   ist("Drénkgeld: grüne Zeile mit Drénkgeld, Kasse +60, Bestellung bleibt 54", [await p3.locator(".liv", { hasText: "Colbach Philippe" }).locator(".chip.ok").innerText(), await p3.evaluate(() => [Z.kasse, Z.trinkgeld, Z.livraisons.find(L => L.kunde === "Colbach Philippe").betrag])],
     ["✓ 60 € bezuelt · Bar (dovun 6 € Drénkgeld)", [132, 6, 54]]);
+  // Überweisung an geplanter Bestellung: nicht in der roten Zahl an Ausstoend (steht nur bei Bestellungen; vom Nutzer gemeldet, Fassung 29.11. b)
+  await p3.evaluate(() => { eintragen([{ art: "livraison", kunde: "Iwwerweiser", kontakt: "Laurent", aus: "Lager", datum: plusTage(heuteLux(), 5), posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18, rechnung: false }]);
+    const L = Z.livraisons.find(x => x.kunde === "Iwwerweiser"); eintragen([{ art: "zahlung", ref: L.lid, vor: true, betrag: 18, wie: "bank", wart: true }]); render(); });
+  ist("Ausstoend-Zahl zählt angekündigte Überweisung einer geplanten Bestellung nicht", await p3.evaluate(() => [Z.wartend.length, (document.querySelector('#nav [data-tab="offen"] .badge') || {}).textContent || ""]), [1, ""]);
   await p3.close();
 }
 ist("Reiter heißt Bestellungen", await p.evaluate(() => document.querySelector('[data-tab="livraisons"]').textContent.includes("Bestellungen")), true);

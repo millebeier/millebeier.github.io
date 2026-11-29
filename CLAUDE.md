@@ -353,7 +353,7 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   Total), bestätigte mit dem Tag vom Kontoauszug. Alte Überweisungen ohne `wart` zählen wie bisher sofort. **Durchsicht** (vom Nutzer, Fassung 22.11. j): 🏦-Block auch an der
   **gelieferten** Bestellung; geplante Bestellung, deren Rest ganz als Überweisung angekündigt ist, zeigt nur den 🏦-Hinweis (kein „Nach net
   bezuelt ›“); Zahlungsfenster-Datum heißt „Den“ (bei Iwwerweisung = Tag der Ankündigung, der Ankunftstag kommt mit „Ukomm“); Startseite „Nach op bei
-  dir“ mit „🏦 Iwwerweisung ugekënnegt“; Excel `bezahltText` „Nee (Iwwerweisung ugekënnegt)“, Bestellungen-Blatt ebenso. Reiterzahl Ausstoend zählt Wartende mit.
+  dir“ mit „🏦 Iwwerweisung ugekënnegt“; Excel `bezahltText` „Nee (Iwwerweisung ugekënnegt)“, Bestellungen-Blatt ebenso. Reiterzahl Ausstoend zählt Wartende mit — **nur an Verkäufen**; angekündigte Überweisungen geplanter Bestellungen stehen nur im Reiter Bestellungen und zählen dort nicht in die rote Zahl (vom Nutzer gemeldet, Fassung 29.11. b: „wieso rote 4?“).
 - **Drénkgeld** (vom Nutzer, 29.11.2026, Fassung a: Bestellung 54 €, Client gab 60 € „ist ok“): im Zahlungsfenster (Vorauszahlung) und beim
   Deelbetrag in Ausstoend darf man mehr eingeben als offen; Rückfrage „… méi wéi de Rescht — OK = als Drénkgeld androen / Abbriechen = verbesseren“.
   Eintrag `zahlung` mit `betrag` = alles und `tip` = Überschuss (0 < tip < betrag). `rechne`: bezahlt/`vorbezahlt` ohne tip, `v.tip`/`L.vorTip`,
