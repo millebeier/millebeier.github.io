@@ -483,6 +483,22 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   ist("Verlauf", [L.beschreibe(zw, Y), L.beschreibe(b, Y)], ["🏦 Iwwerweisung ugekënnegt: 30 € · Hoffmann (beim Jeff)", "✓ Iwwerweisung ukomm: 30 € den 5.11.2026 · Hoffmann"]);
 }
 
+// Drénkgeld (vom Nutzer, 29.11.2026): Bestellung 54 €, Client zahlt 60 € — 6 € Drénkgeld
+{
+  const bL = E("livraison", { kunde: "Colbach", kontakt: "Jeff", aus: "Lager", datum: "2026-12-01", posten: [{ sorte: "NEIPA", n: 18 }], betrag: 54, rechnung: false });
+  const basis = [E("abfuellung", { sorte: "NEIPA", n: 50 }), bL];
+  const Y0 = L.rechne(basis), lid = Y0.livraisons[0].lid;
+  const z = E("zahlung", { ref: lid, vor: true, betrag: 60, tip: 6, wie: "bar" });
+  ist("Drénkgeld gültig, mehr als der Betrag nicht", [L.gueltig(z), L.gueltig({ ...z, tip: 60 }), L.gueltig({ ...z, tip: -1 })], [true, false, false]);
+  const Y = L.rechne([...basis, z]);
+  ist("Vorauszahlung: 54 bezahlt, 6 Drénkgeld, Kasse 60", [Y.livraisons[0].vorbezahlt, Y.livraisons[0].vorTip, Y.kasse, Y.trinkgeld], [54, 6, 60, 6]);
+  ist("Verlauf nennt das Drénkgeld", L.beschreibe(z, Y), "💶 Virauszuelung 60 € per Bar (dovun 6 € Drénkgeld): Colbach");
+  const v = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Paul", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 });
+  const Y2 = L.rechne([...basis, v, E("zahlung", { ref: v.id, betrag: 15, tip: 3, wie: "wero" })]);
+  const vv = Y2.verkaeufe.find(x => x.id === v.id);
+  ist("Verkauf: bezahlt 12, offen 0, Drénkgeld 3, Umsatz 12", [vv.bezahlt, vv.offen, vv.tip, Y2.personen.Jeff.umsatz, Y2.kasse], [12, 0, 3, 12, 15]);
+}
+
 // Fehlendes für Bestellungen ist beim Lager vorgemerkt (vom Nutzer, Fassung 25.11. a)
 {
   const basis = [E("abfuellung", { sorte: "NEIPA", n: 154 }), E("bewegung", { sorte: "NEIPA", n: 10, von: "Lager", an: "Jeff" })];

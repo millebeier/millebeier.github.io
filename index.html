@@ -434,7 +434,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "26.11.2026 b";
+const FASSUNG = "29.11.2026 a";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -536,7 +536,7 @@ function gueltig(e) {
         Number.isInteger(e.groesse) && e.groesse > 0 && Number.isInteger(e.teile) && e.teile >= 1 && e.teile <= 200 &&
         typeof e.bier === "string" && e.bier.length <= 30 && e.feld in FELDER;
     case "zahlung": return typeof e.ref === "string" && geld(e.betrag) && e.betrag > 0 && (e.wie === undefined || e.wie in ZAHLARTEN) &&
-      (e.vor === undefined || typeof e.vor === "boolean") && optDatum(e.datum) && (e.wart === undefined || typeof e.wart === "boolean"); // vor: Vorauszahlung; datum: anderer Zahltag (Buchhaltung), ref = lid der Bestellung (Fassung h)
+      (e.vor === undefined || typeof e.vor === "boolean") && optDatum(e.datum) && (e.wart === undefined || typeof e.wart === "boolean") && (e.tip === undefined || (geld(e.tip) && e.tip > 0 && e.tip < e.betrag)); /* tip: Drénkgeld-Anteil (Fassung 29.11. a) */ // vor: Vorauszahlung; datum: anderer Zahltag (Buchhaltung), ref = lid der Bestellung (Fassung h)
     case "einstellungen":
       return Array.isArray(e.sorten) && e.sorten.length > 0 && e.sorten.length <= 30 &&
         e.sorten.every(s => s && text(s.name, 30) && geld(s.preis)) &&
@@ -674,7 +674,8 @@ function rechne(eintraege) {
   // Vorauszahlung (vom Nutzer, Fassung h): hängt an der Bestellung (lid, bleibt beim Ändern). Vor der Lieferung zählt sie in der
   // Kasse und an der Bestellung, danach am Verkauf der Lieferung. Bestellung gelöscht → zählt nicht mehr (wie ein stornierter Verkauf).
   const livNachLid = new Map([...liv.values()].map(L => [L.lid, L]));
-  for (const L of liv.values()) { L.vorbezahlt = 0; L.vorWie = []; L.vorWart = []; }
+  for (const L of liv.values()) { L.vorbezahlt = 0; L.vorWie = []; L.vorWart = []; L.vorTip = 0; }
+  let trinkgeld = 0; /* Drénkgeld (vom Nutzer, 29.11.2026): Teil einer Zahlung über dem Geschuldeten — zählt in der Kasse, nicht als bezahlt */
   /* Überweisung (vom Nutzer, 22.11.2026): mit `wart` nur angekündigt — zählt erst, wenn jemand „✓ Ukomm“ bestätigt (Eintrag zbest). */
   const zbest = new Map(); for (const e of aktiv) if (e.art === "zbest" && !zbest.has(e.ref)) zbest.set(e.ref, e);
   const wartend = [];
@@ -689,10 +690,11 @@ function rechne(eintraege) {
     let v = null;
     if (e.vor) {
       const L = livNachLid.get(e.ref); if (!L) continue;
-      L.vorbezahlt = runde(L.vorbezahlt + e.betrag); if (e.wie && !L.vorWie.includes(e.wie)) L.vorWie.push(e.wie);
+      L.vorbezahlt = runde(L.vorbezahlt + e.betrag - (e.tip || 0)); L.vorTip = runde(L.vorTip + (e.tip || 0)); if (e.wie && !L.vorWie.includes(e.wie)) L.vorWie.push(e.wie);
       v = L.verkauf;
     } else { v = vk.get(e.ref); if (!v) continue; } // Verkauf rückgängig gemacht → Zahlung zählt nicht mehr
-    if (v) { v.bezahlt = runde(v.bezahlt + e.betrag); if (e.wie) (v.wie ||= []).includes(e.wie) || v.wie.push(e.wie); }
+    if (v) { v.bezahlt = runde(v.bezahlt + e.betrag - (e.tip || 0)); if (e.tip) v.tip = runde((v.tip || 0) + e.tip); if (e.wie) (v.wie ||= []).includes(e.wie) || v.wie.push(e.wie); }
+    if (e.tip) trinkgeld = runde(trinkgeld + e.tip);
     kasse = runde(kasse + e.betrag);
     kasseNach[e.wie || "?"] = runde((kasseNach[e.wie || "?"] || 0) + e.betrag);
   }
@@ -732,7 +734,7 @@ function rechne(eintraege) {
   }
 
   return {
-    reserviert, bedarf, vomLager, fuerAndere, kasseNach, zbest, wartend, cfg, basisSorten, geloescht, liste, aktiv, storniert, nachId, bestand, halter, sorten, sortenNamen, personen,
+    reserviert, bedarf, vomLager, fuerAndere, trinkgeld, kasseNach, zbest, wartend, cfg, basisSorten, geloescht, liste, aktiv, storniert, nachId, bestand, halter, sorten, sortenNamen, personen,
     verkaeufe: [...vk.values()],
     rechnungen: [...vk.values()].filter(v => v.rech).sort((a, b) => a.rech.nr.localeCompare(b.rech.nr)),
     altVerkaeufe: altVk,
@@ -806,11 +808,12 @@ function beschreibe(e, Z) {
     case "abgang": return `🗑️ ${e.n} × ${artikelText(e.sorte)} ${beim(e.wer)}: ${GRUENDE[e.grund]}${e.notiz ? " — " + e.notiz : ""}`; /* Bemerkung sichtbar und suchbar (vom Nutzer, 22.11.) */
     case "verkauf": return `${e.alt ? "📜 Al Tabell:" : e.liv ? "🚚 Geliwwert" : "💶"} ${e.verkaeufer} → ${((Z && Z.vkNachId && Z.vkNachId.get(e.id)) || e).kaeufer}: ${postenText(e.posten)} · ${euro(e.betrag)}`;
     case "zahlung": {
+      const tipT = e.tip ? ` (dovun ${euro(e.tip)} Drénkgeld)` : "";
       if (e.vor) { const L = Z && ((Z.livraisons || []).find(x => x.lid === e.ref) || Z.nachId.get(e.ref));
-        return `💶 Virauszuelung ${euro(e.betrag)}${e.wie ? " per " + ZAHLARTEN[e.wie] : ""}` + (L ? `: ${L.kunde}` : ""); }
+        return `💶 Virauszuelung ${euro(e.betrag)}${e.wie ? " per " + ZAHLARTEN[e.wie] : ""}${tipT}` + (L ? `: ${L.kunde}` : ""); }
       const v = Z && Z.nachId.get(e.ref);
       if (e.wart) return `🏦 Iwwerweisung ugekënnegt: ${euro(e.betrag)}` + (v ? ` · ${v.kaeufer} (${beim(v.verkaeufer)})` : "");
-      return `✓ ${euro(e.betrag)} bezuelt${e.wie ? " per " + ZAHLARTEN[e.wie] : ""}${e.datum ? " den " + datumKurz(e.datum) : ""}` + (v ? `: ${v.kaeufer} (${beim(v.verkaeufer)})` : "");
+      return `✓ ${euro(e.betrag)} bezuelt${e.wie ? " per " + ZAHLARTEN[e.wie] : ""}${tipT}${e.datum ? " den " + datumKurz(e.datum) : ""}` + (v ? `: ${v.kaeufer} (${beim(v.verkaeufer)})` : "");
     }
     case "livraison": return `🚚 Bestellung geplangt: ${((Z && Z.livraisons && Z.livraisons.find(L => L.id === e.id)) || e).kunde}, ${postenText(e.posten)}, ${datumKurz(e.datum)} · ${euro(e.betrag)}`;
     case "rechnung": {
@@ -1388,7 +1391,7 @@ function buchDaten(Z, F) {
   for (const s of stockListe) { const g = s.getrunken + s.verschenkt + s.kaputt + s.sonst; if (g) (jeBier[zerlege(s.key).bier] ||= { fl: 0, faesser: 0, euro: 0, gratis: 0 }).gratis += g; }
   return {
     verkaeufe, zahlungen, rechnungen, ausstoend, stock: stockListe, aenderungen, gratis,
-    resume: { verkauft: runde(verkaeufe.reduce((a, x) => a + x.betrag, 0)), agaangen: runde(ok.reduce((a, z) => a + z.betrag, 0)),
+    resume: { verkauft: runde(verkaeufe.reduce((a, x) => a + x.betrag, 0)), agaangen: runde(ok.reduce((a, z) => a + z.betrag, 0)), tip: runde(ok.reduce((a, z) => a + (z.e.tip || 0), 0)),
       op: runde(ausstoend.reduce((a, x) => a + x.offen, 0)), rechnungen: rechnungen.filter(r => !r.storniert).length, jeWie, jeVerk, jeBier },
   };
 }
@@ -1747,7 +1750,7 @@ function renderUebersicht() {
   <div class="card"><div class="kacheln">
     <div class="kachel"><b>${F.da}</b><span>Fläschen nach do${(() => { const n = Z.sortenNamen.flatMap(s => fassNamen(Z, s)).reduce((a, k) => a + Z.sorten[k].da, 0); return n ? ` (+ ${n} ${n === 1 ? "Fass" : "Fässer"})` : ""; })()}</span></div>
     <div class="kachel"><b>${F.verkauft}</b><span>Fläsche verkaaft</span></div>
-    <div class="kachel geld"><b>${euro(Z.kasse)}</b><span>an der Kees${Object.keys(Z.kasseNach).length ? "<br>" + Object.entries(Z.kasseNach).map(([w, b]) => `${esc(ZAHLARTEN[w] || "ouni Aart")} ${euro(b)}`).join(" · ") : ""}</span></div>
+    <div class="kachel geld"><b>${euro(Z.kasse)}</b><span>an der Kees${Object.keys(Z.kasseNach).length ? "<br>" + Object.entries(Z.kasseNach).map(([w, b]) => `${esc(ZAHLARTEN[w] || "ouni Aart")} ${euro(b)}`).join(" · ") : ""}${Z.trinkgeld ? `<br>dovun ${euro(Z.trinkgeld)} Drénkgeld` : ""}</span></div>
     <div class="kachel offen"><b>${euro(Z.offen)}</b><span>nach ausstoend${Z.kaeufer.filter(k => k.offen > 0).length ? ` (${Z.kaeufer.filter(k => k.offen > 0).length} Leit)` : ""}</span></div>
   </div></div>
   <div class="card"><h2>Pro Zort</h2><div class="tabwrap"><table>
@@ -2431,7 +2434,7 @@ function renderLListe() {
     const v = L.verkauf;
     const status = v ? `<span class="chip ok">✓ geliwwert</span>
         ${rechChip(v)}
-        ${v.offen <= 0 ? `<span class="chip ok">✓ bezuelt</span>` : `<span class="chip warn">${euro(v.offen)} op</span>`}
+        ${v.offen <= 0 ? `<span class="chip ok">✓ bezuelt${v.tip ? ` (+ ${euro(v.tip)} Drénkgeld)` : ""}</span>` : `<span class="chip warn">${euro(v.offen)} op</span>`}
         ${(v.wart || []).map(wartHtml).join("")}` : "";
     const knoepfe = !v ? `<button class="knopf akt" data-geliwwert="${esc(L.id)}">🚚 Ze liwweren</button>
         <button class="knopf" data-led="${esc(L.id)}">✎ Änneren</button>
@@ -2440,7 +2443,7 @@ function renderLListe() {
          ${offenRest(v) > 0 ? `<button class="knopf akt" data-lbezuelt="${esc(v.id)}">${euro(offenRest(v))} bezuelt ✓</button>` : ""}`;
     return `<div class="liv" data-lid="${esc(L.lid)}"><div class="kopfz"><b>${esc(L.kunde)}</b><span>${euro(L.betrag)}</span></div>
       <div class="wann ${!v && L.datum <= heute ? "faellig" : ""}">${!v && L.datum < heute ? "⚠️ " : ""}${esc(datumKurz(L.datum))} · ${esc(postenText(L.posten))} · ${esc(L.kontakt)}${L.aus !== L.kontakt ? ` (${esc(L.aus === LAGER ? "vum Lager" : "vum " + L.aus)})` : ""}</div>
-      ${!v ? (L.vorbezahlt >= L.betrag && L.vorbezahlt > 0 ? `<span class="chip ok">✓ ${euro(L.vorbezahlt)} bezuelt${L.vorWie.length ? " · " + esc(L.vorWie.map(w => ZAHLARTEN[w]).join(", ")) : ""}</span>`
+      ${!v ? (L.vorbezahlt >= L.betrag && L.vorbezahlt > 0 ? `<span class="chip ok">✓ ${euro(L.vorbezahlt + L.vorTip)} bezuelt${L.vorWie.length ? " · " + esc(L.vorWie.map(w => ZAHLARTEN[w]).join(", ")) : ""}${L.vorTip ? ` (dovun ${euro(L.vorTip)} Drénkgeld)` : ""}</span>`
         : L.vorbezahlt > 0 && runde(L.betrag - L.vorbezahlt - wartSumme(L.vorWart)) <= 0 ? `<span class="chip ok">✓ ${euro(L.vorbezahlt)} Acompte, Rescht als Iwwerweisung ugekënnegt</span>`
         : L.vorbezahlt > 0 ? `<button class="chip warn lvor" data-lvor="${esc(L.lid)}">${euro(L.vorbezahlt)} Acompte${L.vorWie.length ? " · " + esc(L.vorWie.map(w => ZAHLARTEN[w]).join(", ")) : ""} — ${euro(runde(L.betrag - L.vorbezahlt - wartSumme(L.vorWart)))} op ›</button>`
         : wartSumme(L.vorWart) >= runde(L.betrag - L.vorbezahlt) && L.vorWart.length ? "" /* ganz als Überweisung angekündigt: nur der 🏦-Hinweis */
@@ -2495,7 +2498,7 @@ function renderLListe() {
     const L = Z.livraisons.find(x => x.lid === b.dataset.lvor && !x.verkauf); if (!L) return;
     const rest = runde(L.betrag - L.vorbezahlt - wartSumme(L.vorWart)); if (!(rest > 0)) return;
     zahlartWaehlen(`${L.kunde}: ${L.vorbezahlt ? "Rescht " : ""}bezuelt?`, rest).then(r => {
-      if (r) eintragen([{ art: "zahlung", ref: L.lid, vor: true, betrag: r.betrag, wie: r.wie, ...zd(), ...zw(r.wie) }]);
+      if (r) eintragen([{ art: "zahlung", ref: L.lid, vor: true, betrag: r.betrag, ...(r.tip ? { tip: r.tip } : {}), wie: r.wie, ...zd(), ...zw(r.wie) }]);
     });
   });
   rechKnoepfe(box); wartBinden(box);
@@ -2772,15 +2775,18 @@ function zahlartWaehlen(titel, bis, ohne = []) {
     const mitBetrag = typeof bis === "number", feld = $("#zahlWieviel");
     $("#zahlDatum").value = heuteLux(); ZAHL_DATUM = ""; // Zahltag änderbar (Buchhaltung: Abgleich mit dem Kontoauszug, vom Nutzer 21.11.)
     $("#zahlBetrag").classList.toggle("versteckt", !mitBetrag);
-    if (mitBetrag) { feld.value = String(bis).replace(".", ","); $("#zahlBetragInfo").textContent = `Alles = ${euro(bis)}. Manner = Acompte, de Rescht bleift op.`; }
+    if (mitBetrag) { feld.value = String(bis).replace(".", ","); $("#zahlBetragInfo").textContent = `Alles = ${euro(bis)}. Manner = Acompte, de Rescht bleift op. Méi = Drénkgeld.`; }
     box.querySelector(".seg").innerHTML = Object.keys(ZAHLARTEN).filter(k => !ohne.includes(k)).map(k => `<button data-wie="${k}" class="zbtn">${zahlInhalt(k)}</button>`).join("");
     box.classList.remove("versteckt");
     const zu = wie => { box.classList.add("versteckt"); ZAHL_DATUM = wie ? $("#zahlDatum").value : ""; if (document.activeElement) document.activeElement.blur(); fertig(wie); };
     box.querySelectorAll("[data-wie]").forEach(b => b.onclick = () => {
       if (!mitBetrag) return zu(b.dataset.wie);
       const betrag = runde(Number(String(feld.value).replace(",", ".").replace(/[^\d.]/g, "")));
-      if (!(betrag > 0) || betrag > bis) { $("#zahlBetragInfo").innerHTML = `<span style="color:var(--rot)">Betrag tëschent 0 an ${esc(euro(bis))}.</span>`; return; }
-      zu({ wie: b.dataset.wie, betrag });
+      if (!(betrag > 0)) { $("#zahlBetragInfo").innerHTML = `<span style="color:var(--rot)">Dat ass kee Betrag.</span>`; return; }
+      /* mehr als der Rest: Überschuss als Drénkgeld (vom Nutzer, 29.11.2026: Bestellung 54 €, Client gab 60 € und sagte, es ist ok) */
+      const tip = runde(betrag - bis);
+      if (tip > 0 && !confirm(`${euro(betrag)} sinn ${euro(tip)} méi wéi de Rescht (${euro(bis)}).\n\nOK = ${euro(tip)} als Drénkgeld androen\nAbbriechen = Betrag verbesseren`)) return;
+      zu({ wie: b.dataset.wie, betrag, ...(tip > 0 ? { tip } : {}) });
     });
     $("#zahlZu").onclick = () => zu(null);
     box.onclick = e => { if (e.target === box) zu(null); };
@@ -3150,9 +3156,11 @@ function renderOffen() {
     const x = runde(+t.trim().replace(",", ".").replace("€", ""));
     if (!(x > 0)) return alert("Dat ass kee Betrag.");
     const { zahlungen, rest } = verteile(K.bez.map(v => ({ ...v, offen: offenRest(v) })), x);
-    if (rest > 0 && !confirm(`Dat sinn ${euro(rest)} méi wéi op. Agedroe ginn nëmmen ${euro(x - rest)}. Ok?`)) return;
-    const wie = await zahlartWaehlen(`${K.name}: ${euro(x - rest)} bezuelt — wéi?`);
+    if (rest > 0 && !confirm(`${euro(x)} sinn ${euro(rest)} méi wéi op (${euro(x - rest)}).\n\nOK = ${euro(rest)} als Drénkgeld androen\nAbbriechen = näischt androen`)) return;
+    const wie = await zahlartWaehlen(`${K.name}: ${euro(x)} bezuelt — wéi?`);
     if (!wie) return;
+    /* Überschuss als Drénkgeld an die letzte Zahlung (vom Nutzer, 29.11.2026) */
+    if (rest > 0 && zahlungen.length) { const l = zahlungen[zahlungen.length - 1]; l.betrag = runde(l.betrag + rest); l.tip = rest; }
     eintragen(zahlungen.map(z => ({ ...z, wie, ...zd(), ...zw(wie) })));
   });
   box.querySelectorAll("[data-erinnern]").forEach(b => b.onclick = async () => {
@@ -3793,7 +3801,7 @@ const filterText = B => [B.bier && "Béier: " + bierText(B.bier), B.wie && "Zuel
 function buchTabelle(D, sicht) {
   const art = p => postenText(p);
   if (sicht === "zuelungen") return { titel: "Zuelungen", kopf: ["Nr", "Datum", "Client", "Fir", "Zuelaart", "Verkeefer", "Betrag"], rechts: [6],
-    zeilen: D.zahlungen.map(z => [z.nr, datumKurz(z.datum), z.wer, (z.rech ? "Facture " + z.rech + " · " : "") + (z.vor ? "Virauszuelung · " : "") + art(z.posten) + (z.storniert ? " — STORNIERT" : ""),
+    zeilen: D.zahlungen.map(z => [z.nr, datumKurz(z.datum), z.wer, (z.rech ? "Facture " + z.rech + " · " : "") + (z.vor ? "Virauszuelung · " : "") + art(z.posten) + (z.e.tip ? ` · dovun ${geldT(z.e.tip)} Drénkgeld` : "") + (z.storniert ? " — STORNIERT" : ""),
       (ZAHLARTEN[z.wie] || "ouni Aart") + (z.wart ? " — UGEKËNNEGT, NACH NET UKOMM" : ""), z.verk, z.storniert || z.wart ? "(" + geldT(z.betrag) + ")" : geldT(z.betrag)]),
     summe: ["", "", "", `Total (${D.zahlungen.filter(z => !z.storniert && !z.wart).length} Zuelungen, ouni stornéiert/ugekënnegt)`, "", "", geldT(D.resume.agaangen)] };
   if (sicht === "verkeef") return { titel: "Verkéf", kopf: ["Datum", "Client", "Wat", "Verkeefer", "Rechnung", "Bezuelt", "Betrag"], rechts: [6],
@@ -3843,7 +3851,7 @@ function renderBuch() {
   </div>
   ${BUCH_MELD ? `<div class="meldung ok">${esc(BUCH_MELD)}</div>` : ""}
   <div class="card" id="buInhalt">${B.sicht === "resume" ? `<h2>Résumé · ${esc(datumKurz(B.von))} – ${esc(datumKurz(B.bis))}</h2><div class="m">${esc(filterText(B))}</div>
-      <div class="kz"><div><span class="m">Verkaaft</span><b>${euro(R.verkauft)}</b></div><div><span class="m">Agaangen</span><b class="gr">${euro(R.agaangen)}</b></div>
+      <div class="kz"><div><span class="m">Verkaaft</span><b>${euro(R.verkauft)}</b></div><div><span class="m">Agaangen</span><b class="gr">${euro(R.agaangen)}</b>${R.tip ? `<small class="m" id="buTip">dovun ${euro(R.tip)} Drénkgeld</small>` : ""}</div>
         <div><span class="m">Nach op (${esc(datumKurz(B.bis))})</span><b class="gelb">${euro(R.op)}</b>${B.wie ? `<small class="m" id="buOpAll">gëllt fir all Zuelaarten</small>` : ""}</div><div><span class="m">Rechnungen</span><b>${R.rechnungen}</b></div></div>
       <h3>No Zuelaart</h3><table class="buchtab">${kv(R.jeWie, k => ZAHLARTEN[k] || "ouni Aart")}</table>
       <h3>No Béier</h3><table class="buchtab"><tr><th></th><th class="r">Fl.</th><th class="r">Fässer</th><th class="r">€</th><th class="r">Gratis</th></tr>
@@ -3915,7 +3923,7 @@ async function buchPdf(B, D) {
 }
 // Résumé als Tabelle (für PDF/Excel)
 function buchResumeTabelle(D, B = {}) {
-  const R = D.resume, z = [["Verkaaft", geldT(R.verkauft)], ["Agaangen", geldT(R.agaangen)], [B.wie ? "Nach op (Stand Enn, gëllt fir all Zuelaarten)" : "Nach op (Stand Enn)", geldT(R.op)], ["Rechnungen", String(R.rechnungen)], ["", ""]];
+  const R = D.resume, z = [["Verkaaft", geldT(R.verkauft)], ["Agaangen", geldT(R.agaangen)], ...(R.tip ? [["dovun Drénkgeld", geldT(R.tip)]] : []), [B.wie ? "Nach op (Stand Enn, gëllt fir all Zuelaarten)" : "Nach op (Stand Enn)", geldT(R.op)], ["Rechnungen", String(R.rechnungen)], ["", ""]];
   for (const [k, w] of Object.entries(R.jeWie)) z.push(["Zuelaart: " + (ZAHLARTEN[k] || "ouni Aart"), geldT(w)]);
   z.push(["", ""]);
   for (const [k, b] of Object.entries(R.jeBier)) z.push([`Béier: ${bierText(k)} (${b.fl} Fl., ${b.faesser} Fässer, ${b.gratis} gratis)`, geldT(b.euro)]);

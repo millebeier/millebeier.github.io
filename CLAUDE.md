@@ -354,6 +354,12 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   **gelieferten** Bestellung; geplante Bestellung, deren Rest ganz als Überweisung angekündigt ist, zeigt nur den 🏦-Hinweis (kein „Nach net
   bezuelt ›“); Zahlungsfenster-Datum heißt „Den“ (bei Iwwerweisung = Tag der Ankündigung, der Ankunftstag kommt mit „Ukomm“); Startseite „Nach op bei
   dir“ mit „🏦 Iwwerweisung ugekënnegt“; Excel `bezahltText` „Nee (Iwwerweisung ugekënnegt)“, Bestellungen-Blatt ebenso. Reiterzahl Ausstoend zählt Wartende mit.
+- **Drénkgeld** (vom Nutzer, 29.11.2026, Fassung a: Bestellung 54 €, Client gab 60 € „ist ok“): im Zahlungsfenster (Vorauszahlung) und beim
+  Deelbetrag in Ausstoend darf man mehr eingeben als offen; Rückfrage „… méi wéi de Rescht — OK = als Drénkgeld androen / Abbriechen = verbesseren“.
+  Eintrag `zahlung` mit `betrag` = alles und `tip` = Überschuss (0 < tip < betrag). `rechne`: bezahlt/`vorbezahlt` ohne tip, `v.tip`/`L.vorTip`,
+  Kasse und `kasseNach` mit vollem Betrag, `Z.trinkgeld` gesamt. Verkauf/Bestellung/Umsatz/Rechnung bleiben beim eigentlichen Betrag. Anzeige:
+  „✓ 60 € bezuelt · Bar (dovun 6 € Drénkgeld)“ bzw. „✓ bezuelt (+ 6 € Drénkgeld)“, Iwwersiicht unter der Kasse, Verlauf, Buchhaltung (Kassenbuch-Zeile
+  „dovun … Drénkgeld“, Résumé „dovun Drénkgeld“ unter Agaangen, auch PDF/Excel).
 - **Bezahl-Knöpfe in Ausstoend** (vom Nutzer, 22.11.2026, Fassung i, Entwurf gezeigt: „Alles bezuelt“ war verwirrend): Karte = Käufer. Ein offener
   Verkauf → roter Knopf „<Betrag> bezuelt ✓“; mehrere → je Verkauf ein roter Knopf „<Betrag> bezuelt ✓“ (`data-vbez`, vom Nutzer: rot, damit man
   sieht, dass man klicken kann), unten abgesetzt „Béid zesummen: …“ / „All n zesummen: … bezuelt ✓“ und der Satz „Deelbetrag geet op deen eelsten

@@ -179,7 +179,7 @@ if (XLSX_JS && existsSync(XLSX_JS)) {
 // Vorauszahlung (vom Nutzer, Fassung h): kein eigener Knopf, die Bezahl-Zeile an der geplanten Bestellung antippen
 {
   const p3 = await b.newPage({ viewport: { width: 390, height: 844 } });
-  p3.on("dialog", d => d.accept());
+  let dlgOk = true, dlgText = ""; p3.on("dialog", d => { dlgText = d.message(); dlgOk ? d.accept() : d.dismiss(); });
   await p3.route(/workers\.dev/, r => r.abort());
   await p3.addInitScript(() => { window.OHNE_ALTIMPORT = true; });
   await p3.goto(new URL("../index.html", import.meta.url).href);
@@ -198,8 +198,8 @@ if (XLSX_JS && existsSync(XLSX_JS)) {
   await warte(900); await p3.click("[data-lvor]");
   ist("Rest vorbelegt", await p3.inputValue("#zahlWieviel"), "42");
   await p3.fill("#zahlWieviel", "50");
-  await p3.click('#zahlWahl [data-wie="wero"]');
-  ist("zu viel: abgelehnt, Fenster bleibt", [await p3.locator("#zahlWahl").isVisible(), await p3.evaluate(() => Z.kasse)], [true, 30]);
+  dlgOk = false; await p3.click('#zahlWahl [data-wie="wero"]'); await warte(200); dlgOk = true;
+  ist("zu viel: fragt nach Drénkgeld; Abbriechen = Fenster bleibt (Fassung 29.11. a)", [dlgText.includes("8 € méi wéi de Rescht") && dlgText.includes("Drénkgeld"), await p3.locator("#zahlWahl").isVisible(), await p3.evaluate(() => Z.kasse)], [true, true, 30]);
   await p3.fill("#zahlWieviel", "42"); await warte(900);
   await p3.click('#zahlWahl [data-wie="wero"]'); await warte(200);
   ist("ganz bezahlt: grüne Zeile, nicht mehr antippbar", [await p3.locator("#lListe .chip.ok").innerText(), await p3.locator("[data-lvor]").count()], [ "✓ 72 € bezuelt · Bar, WERO", 0]);
@@ -212,6 +212,12 @@ if (XLSX_JS && existsSync(XLSX_JS)) {
   // Liefern: angerechnet, nichts unter Ausstoend
   await p3.click("[data-geliwwert]"); await warte(200);
   ist("geliefert: bezahlt, nichts offen", await p3.evaluate(() => [Z.verkaeufe[0].offen, Z.offen, Z.kasse, aufStand().op.some(a => a.typ === "liwweren")]), [0, 0, 72, false]);
+  // Drénkgeld (vom Nutzer, 29.11.2026): Bestellung 54 €, Client zahlt 60 €
+  await p3.evaluate(() => { eintragen([{ art: "livraison", kunde: "Colbach Philippe", kontakt: "Laurent", aus: "Lager", datum: plusTage(heuteLux(), 4), posten: [{ sorte: "NEIPA", n: 18 }], betrag: 54, rechnung: false }]); render(); });
+  await warte(900); await p3.locator(".liv", { hasText: "Colbach Philippe" }).locator("[data-lvor]").click();
+  await p3.fill("#zahlWieviel", "60"); await p3.click('#zahlWahl [data-wie="bar"]'); await warte(300);
+  ist("Drénkgeld: grüne Zeile mit Drénkgeld, Kasse +60, Bestellung bleibt 54", [await p3.locator(".liv", { hasText: "Colbach Philippe" }).locator(".chip.ok").innerText(), await p3.evaluate(() => [Z.kasse, Z.trinkgeld, Z.livraisons.find(L => L.kunde === "Colbach Philippe").betrag])],
+    ["✓ 60 € bezuelt · Bar (dovun 6 € Drénkgeld)", [132, 6, 54]]);
   await p3.close();
 }
 ist("Reiter heißt Bestellungen", await p.evaluate(() => document.querySelector('[data-tab="livraisons"]').textContent.includes("Bestellungen")), true);
