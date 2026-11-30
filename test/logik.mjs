@@ -4,7 +4,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const a = html.indexOf("/* === Logik ===");
 const b = html.indexOf("/* === Oberfläche ===");
 if (a < 0 || b < 0) { console.error("Marken nicht gefunden"); process.exit(1); }
-const L = new Function(html.slice(a, b) + "; return {rechne, vomLagerBei, fuerAndereBei, reserviertBei, belegtBei, gueltig, euro, verteile, erinnerung, csv, beschreibe, hat, LAGER, STANDARD, proSorte, exportBlaetter, anteil, dateienVon, altImport, altKorrekturen, bierText, postenText, frei, zuWenig, preisVon, fassKey, artikelVon, autoAufgaben, aufgabenStand, aidVon, aufFuerMich, naechsteNr, rechnungZeilen, rechnungDaten, buchDaten};")();
+const L = new Function(html.slice(a, b) + "; return {rechne, kontoText, vomLagerBei, fuerAndereBei, reserviertBei, belegtBei, gueltig, euro, verteile, erinnerung, csv, beschreibe, hat, LAGER, STANDARD, proSorte, exportBlaetter, anteil, dateienVon, altImport, altKorrekturen, bierText, postenText, frei, zuWenig, preisVon, fassKey, artikelVon, autoAufgaben, aufgabenStand, aidVon, aufFuerMich, naechsteNr, rechnungZeilen, rechnungDaten, buchDaten};")();
 
 let fehler = 0, n = 0;
 const ist = (was, wert, soll) => { n++; const ok = JSON.stringify(wert) === JSON.stringify(soll); if (!ok) { fehler++; console.log(`✗ ${was}: ${JSON.stringify(wert)} statt ${JSON.stringify(soll)}`); } };
@@ -121,7 +121,7 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
     ["Paul", 2, 6, "Jo", "Nee"], ["verschenkt / Prouf", 1, 0, "–", "–"], ["Ferro Forum", 24, 60, "Jo", "Nee"], ["BEST", 6, 15, "geplangt 20.12.2026", "–"]]);
   ist("pro Sorte: Rechnung und Anlass", [ps[2].rechnung, ps[2].remarque], ["gemaach", "Kiermes"]);
   const bl = L.exportBlaetter(Y, t => "T");
-  ist("Export: Blätter", bl.map(b => b.name), ["NEIPA", "Brown Porter", "Bestellungen", "Clienten", "Stock", "Rechnungen", "Ze maachen"]);
+  ist("Export: Blätter", bl.map(b => b.name), ["NEIPA", "Brown Porter", "Bestellungen", "Clienten", "Stock", "Rechnungen", "Ze maachen", "Op den Konto"]);
   ist("Export: Summe NEIPA ohne geplant", bl[0].summe.slice(0, 7), ["Total", "", "", 27, "Fläschen", "", 66]);
   ist("Export: Livraisons", bl[2].zeilen.map(z => [z[1], z[6], z[7], z[8]]), [["Ferro Forum", "Jo", "gemaach", "Nee"], ["BEST", "geplangt", "", "–"]]);
   ist("Export: Stock Lager", bl[4].zeilen[0].slice(0, 3), ["Lager", 66, 0]);
@@ -481,6 +481,34 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   ist("Alte Überweisung ohne wart zählt sofort", L.rechne([ab, v, U("zahlung", { ref: v.id, betrag: 30, wie: "bank" })]).kasse, 30);
   ist("Verlauf: Abgang mit Bemerkung", L.beschreibe(U("abgang", { sorte: "NEIPA", n: 2, wer: "Jeff", grund: "verschenkt", notiz: "Carlo" }), Y), "🗑️ 2 × NEIPA beim Jeff: verschenkt / Prouf — Carlo");
   ist("Verlauf", [L.beschreibe(zw, Y), L.beschreibe(b, Y)], ["🏦 Iwwerweisung ugekënnegt: 30 € · Hoffmann (beim Jeff)", "✓ Iwwerweisung ukomm: 30 € den 5.11.2026 · Hoffmann"]);
+}
+
+// Op den Konto (vom Nutzer, 30.11.2026): WERO/Bar ab Stichtag (1.12.2026) bei dem, der einträgt, bis zur Weitergabe
+{
+  const basis = [E("abfuellung", { sorte: "NEIPA", n: 50 })];
+  const v1 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Colbach", posten: [{ sorte: "NEIPA", n: 20 }], betrag: 60 });
+  const v2 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Scheuer", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 });
+  const v3 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Alt", posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6 });
+  const v4 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Karte", posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6 });
+  const z1 = { ...E("zahlung", { ref: v1.id, betrag: 60, wie: "wero", datum: "2026-12-05" }), durch: "Jeff" };
+  const z2 = { ...E("zahlung", { ref: v2.id, betrag: 12, wie: "bar", datum: "2026-12-06" }), durch: "Marc" };
+  const z3 = E("zahlung", { ref: v3.id, betrag: 6, wie: "wero", datum: "2026-11-20" });
+  const z4 = E("zahlung", { ref: v4.id, betrag: 6, wie: "sumup", datum: "2026-12-05" });
+  const ein = [...basis, v1, v2, v3, v4, z1, z2, z3, z4];
+  let Y = L.rechne(ein);
+  ist("offen: WERO bei Jeff, Bar bei Marc; vor dem Stichtag und SumUp nicht", Y.kontoOffen.map(O => [O.wem, O.wer, O.betrag]), [["Colbach", "Jeff", 60], ["Scheuer", "Marc", 12]]);
+  ist("Spalte: offen / vor Stichtag / direkt", [L.kontoText(Y, z1), L.kontoText(Y, z3), L.kontoText(Y, z4)], ["nach beim Jeff", "virum Stichdag", "direkt"]);
+  const ab = { ...E("kontoabgabe", { zahlungen: [z1.id], betrag: 60, datum: "2026-12-10" }), durch: "Jeff" };
+  ist("Weitergabe gültig, leer nicht", [L.gueltig(ab), L.gueltig({ ...ab, zahlungen: [] }), L.gueltig({ ...ab, betrag: 0 })], [true, false, false]);
+  Y = L.rechne([...ein, ab]);
+  ist("nach der Weitergabe: nur noch Marc offen, Spalte mit Datum und wer", [Y.kontoOffen.map(O => O.wer), L.kontoText(Y, z1), Y.kontoAbgaben.length], [["Marc"], "10.12.2026 vum Jeff", 1]);
+  ist("Kasse unverändert (Weitergabe ist kein Geld rein)", Y.kasse, 84);
+  ist("Verlauf", L.beschreibe(ab, Y), "🏦 Op den Konto iwwerwisen: 60 € den 10.12.2026 · Colbach");
+  Y = L.rechne([...ein, ab, E("storno", { ref: ab.id })]);
+  ist("Weitergabe gelöscht: wieder offen", Y.kontoOffen.map(O => O.wer), ["Jeff", "Marc"]);
+  const auf = L.autoAufgaben(L.rechne(ein), "2026-12-21").filter(a => a.typ === "konto");
+  ist("💡 ab 14 Tagen: Jeff (seit 5.12.) und Marc (seit 6.12.), je für sich", auf.map(a => [a.fuer[0], a.text]), [["Jeff", "60 € nach op den Konto iwwerweisen"], ["Marc", "12 € nach op den Konto iwwerweisen"]]);
+  ist("💡 vor 14 Tagen nicht", L.autoAufgaben(L.rechne(ein), "2026-12-15").filter(a => a.typ === "konto").length, 0);
 }
 
 // Drénkgeld (vom Nutzer, 29.11.2026): Bestellung 54 €, Client zahlt 60 € — 6 € Drénkgeld

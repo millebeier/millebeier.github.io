@@ -323,6 +323,10 @@ textarea{width:100%;font:16px/1.4 inherit;padding:10px;border-radius:10px;border
 #frageKnoepfe button.gut{border-color:var(--gruen)}
 #zahlWahl{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 #zahlWahl .card{width:100%;max-width:520px;margin:0}
+#kontoWahl{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+#kontoWahl .card{width:100%;max-width:520px;margin:0;max-height:90vh;overflow:auto}
+.kzl{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer} .kzl input{width:24px;height:24px;min-height:0;accent-color:#2e9b4b;flex:none;appearance:auto;-webkit-appearance:checkbox;padding:0;margin:0;border:0;background:none} .kzl span{flex:1}
+.ksum{display:flex;justify-content:space-between;margin:12px 0;font-size:18px} #kontoText{font-size:14px}
 .zdatum{margin:0 0 10px} .zdatum input{width:100%;box-sizing:border-box}
 .zbetrag{display:flex;gap:8px;align-items:center} .zbetrag input{flex:1;font-size:20px;font-weight:700;margin:0} .zbetrag b{font-size:18px}
 #zahlWahl .seg button{padding:16px 4px;font-size:17px}
@@ -418,6 +422,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <div id="frageWahl" class="versteckt"><div class="card"><h2 id="frageTitel"></h2><div id="frageText" class="hinweis" style="margin:0 0 10px;white-space:pre-line"></div>
   <div id="frageKnoepfe"></div>
   <button class="haupt" id="frageZu" style="background:var(--card2);color:var(--text)">Ofbriechen</button></div></div>
+<div id="kontoWahl" class="versteckt"><div class="card" id="kontoInhalt"></div></div>
 <div id="zahlWahl" class="versteckt"><div class="card"><h2 id="zahlTitel"></h2>
   <div id="zahlBetrag" class="versteckt"><label for="zahlWieviel">Wéivill?</label>
     <div class="zbetrag"><input id="zahlWieviel" inputmode="decimal" autocomplete="off"><b>€</b></div>
@@ -434,7 +439,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "29.11.2026 c";
+const FASSUNG = "30.11.2026 a";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -443,7 +448,7 @@ const STANDARD = {
   leute: ["Jeff", "Marc", "Claude", "Laurent"],
 };
 const GRUENDE = { getrunken: "selwer gedronk", verschenkt: "verschenkt / Prouf", kaputt: "futti", sonst: "soss eppes" };
-const ARTEN = ["abfuellung", "bewegung", "abgang", "verkauf", "zahlung", "einstellungen", "storno", "livraison", "rechnung", "bier", "bierstatus", "datei", "kunde", "termin", "aufgabe", "aufhak", "rversand", "zbest"];
+const ARTEN = ["abfuellung", "bewegung", "abgang", "verkauf", "zahlung", "einstellungen", "storno", "livraison", "rechnung", "bier", "bierstatus", "datei", "kunde", "termin", "aufgabe", "aufhak", "rversand", "zbest", "kontoabgabe"];
 /* Kalender (vom Nutzer, 16.11.2026): feste Arten; Akafen bewusst nicht (vom Nutzer). Reihenfolge = Knöpfe im Formular. */
 const TERMIN_ARTEN = {
   braudag: { ic: "🍺", txt: "Braudag" }, umschlauchen: { ic: "🔄", txt: "Ëmschlauchen" }, hopfen: { ic: "🌿", txt: "Hopfestopfen" },
@@ -523,6 +528,9 @@ function gueltig(e) {
         optDatum(e.bis) && (e.erledigt === undefined || typeof e.erledigt === "boolean") && (e.auto === undefined || typeof e.auto === "boolean") &&
         (e.jeder === undefined || typeof e.jeder === "boolean") &&
         (e.ref === undefined || (e.ref && ["liv", "termin"].includes(e.ref.typ) && typeof e.ref.id === "string" && e.ref.id.length <= 80));
+    case "kontoabgabe": // WERO/Bar auf den Millebéier-Konto weitergegeben (vom Nutzer, 30.11.2026): zahlungen = ids, durch = wer überwiesen hat
+      return Array.isArray(e.zahlungen) && e.zahlungen.length >= 1 && e.zahlungen.length <= 300 && e.zahlungen.every(z => typeof z === "string" && z.length <= 80) &&
+        geld(e.betrag) && e.betrag > 0 && optDatum(e.datum);
     case "aufhak": // „Jidderee muss“ (vom Nutzer, Fassung b): jeder Haken einzeln, wer = durch; an:false nimmt ihn zurück
       return typeof e.aid === "string" && /^[A-Za-z0-9_:-]{6,100}$/.test(e.aid) && typeof e.durch === "string" && (e.an === undefined || typeof e.an === "boolean");
     case "kunde":
@@ -675,6 +683,7 @@ function rechne(eintraege) {
   // Kasse und an der Bestellung, danach am Verkauf der Lieferung. Bestellung gelöscht → zählt nicht mehr (wie ein stornierter Verkauf).
   const livNachLid = new Map([...liv.values()].map(L => [L.lid, L]));
   for (const L of liv.values()) { L.vorbezahlt = 0; L.vorWie = []; L.vorWart = []; L.vorTip = 0; }
+  const kontoZ = []; /* WERO/Bar: landet erst bei uns privat, dann „op den Konto“ (vom Nutzer, 30.11.2026) */
   let trinkgeld = 0; /* Drénkgeld (vom Nutzer, 29.11.2026): Teil einer Zahlung über dem Geschuldeten — zählt in der Kasse, nicht als bezahlt */
   /* Überweisung (vom Nutzer, 22.11.2026): mit `wart` nur angekündigt — zählt erst, wenn jemand „✓ Ukomm“ bestätigt (Eintrag zbest). */
   const zbest = new Map(); for (const e of aktiv) if (e.art === "zbest" && !zbest.has(e.ref)) zbest.set(e.ref, e);
@@ -695,9 +704,24 @@ function rechne(eintraege) {
     } else { v = vk.get(e.ref); if (!v) continue; } // Verkauf rückgängig gemacht → Zahlung zählt nicht mehr
     if (v) { v.bezahlt = runde(v.bezahlt + e.betrag - (e.tip || 0)); if (e.tip) v.tip = runde((v.tip || 0) + e.tip); if (e.wie) (v.wie ||= []).includes(e.wie) || v.wie.push(e.wie); }
     if (e.tip) trinkgeld = runde(trinkgeld + e.tip);
+    if (e.wie === "wero" || e.wie === "bar") kontoZ.push({ e, v, L: e.vor ? livNachLid.get(e.ref) : (v && v.livraison) || null });
     kasse = runde(kasse + e.betrag);
     kasseNach[e.wie || "?"] = runde((kasseNach[e.wie || "?"] || 0) + e.betrag);
   }
+  /* Op den Konto: je WERO/Bar-Zahlung weitergegeben (kontoabgabe), vor dem Stichtag (gilt als weitergegeben) oder offen bei dem, der sie eingetragen hat */
+  const kontoAbgaben = [], kontoStatus = new Map(), kontoOffen = [];
+  for (const e of aktiv) if (e.art === "kontoabgabe") {
+    const A = { e, wer: e.durch, datum: e.datum || tagVon(e.zeit), betrag: e.betrag, zahlungen: [...e.zahlungen] };
+    kontoAbgaben.push(A); for (const z of e.zahlungen) if (!kontoStatus.has(z)) kontoStatus.set(z, { art: "abgabe", A });
+  }
+  for (const k of kontoZ) {
+    const datum = k.e.datum || tagVon(k.e.zeit), wem = (k.v && k.v.kaeufer) || (k.L && k.L.kunde) || "?";
+    if (kontoStatus.has(k.e.id)) continue;
+    if (datum < KONTO_AB) { kontoStatus.set(k.e.id, { art: "vir" }); continue; }
+    const O = { e: k.e, wer: k.e.durch, betrag: k.e.betrag, datum, wie: k.e.wie, wem, posten: (k.v && k.v.posten) || (k.L && k.L.posten) || [] };
+    kontoStatus.set(k.e.id, { art: "offen", O }); kontoOffen.push(O);
+  }
+  kontoOffen.sort((a, b) => a.datum.localeCompare(b.datum) || a.e.zeit - b.e.zeit);
   let offen = 0;
   const kaeufer = new Map();
   for (const v of vk.values()) {
@@ -734,7 +758,7 @@ function rechne(eintraege) {
   }
 
   return {
-    reserviert, bedarf, vomLager, fuerAndere, trinkgeld, kasseNach, zbest, wartend, cfg, basisSorten, geloescht, liste, aktiv, storniert, nachId, bestand, halter, sorten, sortenNamen, personen,
+    reserviert, bedarf, vomLager, fuerAndere, trinkgeld, kontoAbgaben, kontoStatus, kontoOffen, kasseNach, zbest, wartend, cfg, basisSorten, geloescht, liste, aktiv, storniert, nachId, bestand, halter, sorten, sortenNamen, personen,
     verkaeufe: [...vk.values()],
     rechnungen: [...vk.values()].filter(v => v.rech).sort((a, b) => a.rech.nr.localeCompare(b.rech.nr)),
     altVerkaeufe: altVk,
@@ -832,6 +856,9 @@ function beschreibe(e, Z) {
     case "termin": return e.weg ? `📅 Termin geläscht` : `📅 ${(TERMIN_ARTEN[e.typ] || {}).ic || ""} ${e.titel}${e.bier ? " · " + e.bier : ""}, ${datumKurz(e.datum)}${e.uhr ? " " + e.uhr : ""}`;
     case "aufgabe": return e.weg ? `✅ Aufgab geläscht${e.text ? ": " + e.text : ""}` : e.geaendert ? `✎ Aufgab geännert: ${e.text} · fir ${e.fuer.join(", ")}${e.bis ? " · bis " + datumKurz(e.bis) : ""}` : e.erledigt ? `☑️ Ofgehaakt: ${e.auto ? "💡 " : ""}${e.text}` : e.erledigt === false ? `↩️ Erëm op: ${e.text}`
       : `✅ Aufgab: ${e.text} · fir ${e.fuer.join(", ")}${e.bis ? " · bis " + datumKurz(e.bis) : ""}`;
+    case "kontoabgabe": { const namen = e.zahlungen.map(id => { const z = Z && Z.nachId.get(id); if (!z) return null; const v = Z.vkNachId && Z.vkNachId.get(z.ref), L = (Z.livraisons || []).find(x => x.lid === z.ref);
+        return (v && v.kaeufer) || (L && L.kunde) || null; }).filter(Boolean);
+      return `🏦 Op den Konto iwwerwisen: ${euro(e.betrag)}${e.datum ? " den " + datumKurz(e.datum) : ""}${namen.length ? " · " + namen.join(", ") : ""}`; }
     case "aufhak": { const a = Z && Z.aufgaben && Z.aufgaben.find(x => x.aid === e.aid); const t = a ? a.text : "Aufgab";
       return e.an === false ? `↩️ ${e.durch}: erëm op — ${t}` : `☑️ ${e.durch} huet ofgehaakt: ${t}`; }
     case "kunde": return e.weg ? `📇 Client geläscht` : `📇 Client: ${e.v ? kundeLabel(e) : e.name}${e.ort ? " · " + e.ort : ""}`;
@@ -1086,6 +1113,12 @@ function exportBlaetter(Z, zeitFmt, heute = tagVon(Date.now())) {
       a.jeder ? `op (${a.gemacht.length} vu ${a.noetig.length})` : "op", a.jeder ? a.gemacht.map(g => g.wer).join(", ") : "", "", a.auto ? "App" : a.erstDurch || "", a.auto ? "" : zeitFmt(a.erstZeit), bezug(a)]),
       ...Z.aufgaben.filter(a => a.erledigt).map(a => [(a.auto ? "💡 " : "") + a.text, a.fuer.join(", "), a.bis ? datumKurz(a.bis) : "", "erleedegt", a.jeder ? a.gemacht.map(g => g.wer).join(", ") : a.durch || "", zeitFmt(a.zeit), a.auto ? "App" : a.erstDurch || "", a.auto ? "" : zeitFmt(a.erstZeit), bezug(a)])],
     summe: null });
+  /* Op den Konto (vom Nutzer, 30.11.2026): Weitergaben von WERO/Bar auf den Millebéier-Konto und was noch bei wem liegt */
+  const kName = id => { const z = Z.nachId.get(id); if (!z) return id; const v = Z.vkNachId.get(z.ref), L = Z.livraisons.find(x => x.lid === z.ref); return (v && v.kaeufer) || (L && L.kunde) || id; };
+  blaetter.push({ name: "Op den Konto", titel: "Op den Konto", info: [`WERO a Bar ginn op de private Konto bzw. an d'Täsch, dono op de Millebéier-Konto. Zuelunge virum ${datumKurz(KONTO_AB)} gëllen als iwwerwisen.`],
+    kopf: ["Datum", "Vum", "Fir", "Betrag", "Status"],
+    zeilen: [...(Z.kontoAbgaben || []).map(A => [datumKurz(A.datum), A.wer, A.zahlungen.map(kName).join(", "), A.betrag, "op den Konto"]),
+      ...(Z.kontoOffen || []).map(O => [datumKurz(O.datum), O.wer, `${ZAHLARTEN[O.wie]} · ${O.wem}`, O.betrag, "nach net op den Konto"])], summe: null });
   return blaetter;
 }
 
@@ -1177,7 +1210,7 @@ function neueId() {
    eine davon mit einem `aufgabe`-Eintrag (auto: true) unter ihrer aid. `wieder` = nach so vielen Tagen kommt sie zurück,
    wenn die Sache noch offen ist (vom Nutzer: Rechnung/Erinnern 14, nicht geliefert 7, sonst nie). In der aid steckt, was
    sich ändern muss, damit sie neu kommt (z. B. neue Abfüllung, neues Haltbar-Datum, Liefertag). */
-const AUF_GRENZE = { erinnern: 30, leer: 24, fehlt: 3, mhd: 30, afuellen: 7 }; // vom Nutzer bestätigt
+const AUF_GRENZE = { erinnern: 30, leer: 24, fehlt: 3, mhd: 30, afuellen: 7, konto: 14 }; // vom Nutzer bestätigt
 const tagVon = t => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Luxembourg" });
 const tagPlus = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const tageVon = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
@@ -1269,6 +1302,11 @@ function autoAufgaben(Z, heute) {
     out.push({ aid: aidVon("afuellen", t.tid), typ: "afuellen", text: `Afëllen fir ${t.bier} plangen`, sub: `Braudag ${tagKurz(t.datum)}`,
       fuer: ["All"], ref: { typ: "termin", id: t.tid }, wieder: null });
   }
+  // Op den Konto: WERO/Bar seit 14 Tagen nicht weitergegeben (vom Nutzer, 30.11.2026); neue aid mit der ältesten offenen Zahlung
+  const kontoJe = new Map(); for (const O of Z.kontoOffen || []) (kontoJe.get(O.wer) || kontoJe.set(O.wer, []).get(O.wer)).push(O);
+  for (const [wer, l] of kontoJe) if (tageVon(l[0].datum, heute) >= AUF_GRENZE.konto)
+    out.push({ aid: aidVon("konto", wer + "|" + l[0].e.id), typ: "konto", text: `${euro(runde(l.reduce((a, O) => a + O.betrag, 0)))} nach op den Konto iwwerweisen`,
+      sub: `zënter ${tagKurz(l[0].datum)}`, fuer: [wer], link: { typ: "konto" }, wieder: 7 });
   return out.map(a => ({ ...a, auto: true }));
 }
 /* Offene und erledigte Aufgaben zusammen: eigene + automatische (mit ihrem Abhak-Stand). `extra` = weitere automatische
@@ -1295,6 +1333,15 @@ const aufFuerMich = (a, ich) => (a.fuer.includes(ich) || a.fuer.includes("All"))
    Zahlungen bekommen eine feste laufende Nummer je Jahr (Z-JJJJ-NNN) nach Eintragszeit — auch gelöschte behalten ihre Nummer
    („storniert“), damit nichts verschwindet. F = {von, bis, bier, wie, verk, kunde, status}; leere Felder = alle. */
 const zahlTag = e => e.datum || tagVon(e.zeit);
+/* Spalte „Op den Konto“: SumUp/Iwwerweisung direkt, WERO/Bar mit Datum und wer, vor dem Stichtag, oder noch bei jemandem */
+function kontoText(Z, e) {
+  if (e.wie !== "wero" && e.wie !== "bar") return e.wie ? "direkt" : "";
+  const k = Z.kontoStatus && Z.kontoStatus.get(e.id);
+  if (!k) return "";
+  return k.art === "abgabe" ? `${datumKurz(k.A.datum)} vum ${k.A.wer}` : k.art === "vir" ? "virum Stichdag" : `nach beim ${k.O.wer}`;
+}
+/* Stichtag „Op den Konto“ (vom Nutzer, 30.11.2026): WERO/Bar mit Zahltag davor gelten als schon weitergegeben. Tests setzen KONTO_AB_TEST. */
+const KONTO_AB = (typeof window !== "undefined" && window.KONTO_AB_TEST) || "2026-12-01";
 function zahlNummern(Z) {
   const m = new Map(), je = {};
   for (const e of Z.liste) if (e.art === "zahlung") { const j = tagVon(e.zeit).slice(0, 4); je[j] = (je[j] || 0) + 1; m.set(e.id, `Z-${j}-${String(je[j]).padStart(3, "0")}`); }
@@ -1328,7 +1375,7 @@ function buchDaten(Z, F) {
     if (!imZeit(d) || !hatBier(posten) || (F.wie && e.wie !== F.wie) || (F.verk && verk !== F.verk) || !kundeOk(wer)) continue;
     if (F.status && (!v || (F.status === "op" ? v.offen <= 0 : v.offen > 0))) continue;
     zahlungen.push({ nr: nummern.get(e.id), e, datum: d, betrag: e.betrag, wie: e.wie || "", wer, verk, posten, vor: !!e.vor,
-      rech: v && v.rech ? v.rech.nr : "", storniert, wart });
+      rech: v && v.rech ? v.rech.nr : "", storniert, wart, konto: kontoText(Z, e) });
   }
   zahlungen.sort((a, b) => a.e.zeit - b.e.zeit);
   // Rechnungen lückenlos: je Nummer die neueste Fassung, gelöschter Verkauf = storniert
@@ -1389,9 +1436,12 @@ function buchDaten(Z, F) {
     if (l) b.faesser += p.n; else b.fl += p.n; b.euro = runde(b.euro + anteil(Z.cfg, x.v.posten, x.v.ware, p));
   }
   for (const s of stockListe) { const g = s.getrunken + s.verschenkt + s.kaputt + s.sonst; if (g) (jeBier[zerlege(s.key).bier] ||= { fl: 0, faesser: 0, euro: 0, gratis: 0 }).gratis += g; }
+  const kontoAbg = (Z.kontoAbgaben || []).filter(A => imZeit(A.datum) && (!F.verk || A.wer === F.verk)).sort((a, b) => a.datum.localeCompare(b.datum) || a.e.zeit - b.e.zeit);
+  const kontoNach = {}; for (const O of Z.kontoOffen || []) if (!F.verk || O.wer === F.verk) kontoNach[O.wer] = runde((kontoNach[O.wer] || 0) + O.betrag);
   return {
-    verkaeufe, zahlungen, rechnungen, ausstoend, stock: stockListe, aenderungen, gratis,
+    verkaeufe, zahlungen, rechnungen, ausstoend, stock: stockListe, aenderungen, gratis, kontoAbg, kontoNach, kontoOffen: (Z.kontoOffen || []).filter(O => !F.verk || O.wer === F.verk),
     resume: { verkauft: runde(verkaeufe.reduce((a, x) => a + x.betrag, 0)), agaangen: runde(ok.reduce((a, z) => a + z.betrag, 0)), tip: runde(ok.reduce((a, z) => a + (z.e.tip || 0), 0)),
+      kontoNach: runde(Object.values(kontoNach).reduce((a, b) => a + b, 0)),
       op: runde(ausstoend.reduce((a, x) => a + x.offen, 0)), rechnungen: rechnungen.filter(r => !r.storniert).length, jeWie, jeVerk, jeBier },
   };
 }
@@ -1583,6 +1633,48 @@ function renderSync() {
 const WOCHENTAG_LANG = ["Sonndeg", "Méindeg", "Dënschdeg", "Mëttwoch", "Donneschdeg", "Freideg", "Samschdeg"];
 let H_HUELEN = null, H_MELD = ""; // „Fläschen huelen“ direkt auf der Startseite (vom Nutzer, Fassung i)
 const H_KAL_AUF = new Set(); let H_VERK = false;
+/* „Bei dir, nach net op den Konto“ (vom Nutzer, 30.11.2026): meine WERO/Bar-Zahlungen, die noch nicht auf dem Millebéier-Konto sind */
+const KONTO_IC = { wero: "📱", bar: "💶" };
+function kontoKarte(ich) {
+  const l = (Z.kontoOffen || []).filter(O => O.wer === ich); if (!l.length) return "";
+  const sum = runde(l.reduce((a, O) => a + O.betrag, 0));
+  return `<div class="card" id="hKonto"><h2 class="hkopf">🏦 Bei dir, nach net op den Konto<button class="hmehr" data-alink="konto:">Alles ›</button></h2>
+    ${l.slice(0, 5).map(O => `<div class="hz"><span>${KONTO_IC[O.wie] || ""} ${esc(ZAHLARTEN[O.wie])} · ${esc(O.wem)} <small class="muted">${esc(tagKurz(O.datum))}</small></span><b>${euro(O.betrag)}</b></div>`).join("")}
+    ${l.length > 5 ? `<div class="muted" style="font-size:14px;margin-top:6px">+ ${l.length - 5} weider</div>` : ""}
+    <div class="hz" style="border-top:2px solid var(--line)"><span><b>Zesummen</b></span><b class="gelb">${euro(sum)}</b></div>
+    <button class="knopf akt" id="hKontoBtn" style="width:100%;margin-top:10px">🏦 Op den Millebéier-Konto iwwerwisen</button></div>`;
+}
+const bierKurz = k => zerlege(k).bier.replace(/\s*\(\d{1,2}\.\d{1,2}\.\d{4}\)/, "").replace(/\s+\d{2}\/\d{4}$/, "");
+function kontoBankText(l) {
+  const biere = [...new Set(l.flatMap(O => O.posten.map(p => bierKurz(p.sorte))))];
+  const t = l.map(O => `${O.wem} ${String(runde(O.betrag)).replace(".", ",")}`).join(" / ") + (biere.length ? " – " + biere.join(", ") : "");
+  return t.length > 140 ? t.slice(0, 139) + "…" : t;
+}
+let KONTO_OFFEN = false;
+function kontoFenster(ich) {
+  const l = (Z.kontoOffen || []).filter(O => O.wer === ich); if (!l.length) return;
+  const sel = new Set(l.map(O => O.e.id)), box = $("#kontoWahl"), c = $("#kontoInhalt");
+  c.innerHTML = `<h2>Op den Millebéier-Konto iwwerwisen</h2><div class="hinweis" style="margin:0 0 6px">Wat hues du iwwerwisen?</div>
+    ${l.map(O => `<label class="kzl"><input type="checkbox" data-kz="${esc(O.e.id)}" checked><span>${esc(ZAHLARTEN[O.wie])} · ${esc(O.wem)} · ${esc(tagKurz(O.datum))}</span><b>${euro(O.betrag)}</b></label>`).join("")}
+    <div class="ksum"><span>Iwwerwisen</span><b id="kontoSum"></b></div>
+    <label for="kontoDatum">Den</label><input id="kontoDatum" type="date" value="${heuteLux()}">
+    <label for="kontoText" style="margin-top:10px">Text fir d'Bank</label><input id="kontoText" readonly><button class="knopf" id="kontoKop" style="margin-top:6px">📋 Text kopéieren</button>
+    <div id="kontoMeld"></div>
+    <div class="knopfe" style="margin-top:12px"><button class="knopf akt" id="kontoOk">✓ Iwwerwisen</button><button class="knopf" id="kontoZu">Ofbriechen</button></div>`;
+  const neu = () => { const g = l.filter(O => sel.has(O.e.id)); $("#kontoSum").textContent = euro(runde(g.reduce((a, O) => a + O.betrag, 0))); $("#kontoText").value = kontoBankText(g); };
+  c.querySelectorAll("[data-kz]").forEach(i => i.onchange = () => { if (i.checked) sel.add(i.dataset.kz); else sel.delete(i.dataset.kz); neu(); });
+  neu();
+  const zu = () => { box.classList.add("versteckt"); KONTO_OFFEN = false; if (document.activeElement) document.activeElement.blur(); };
+  $("#kontoKop").onclick = async () => { const t = $("#kontoText").value; try { await navigator.clipboard.writeText(t); $("#kontoMeld").innerHTML = `<div class="meldung ok">✓ Kopéiert</div>`; } catch { $("#kontoText").select(); } };
+  $("#kontoZu").onclick = zu; box.onclick = e => { if (e.target === box) zu(); };
+  $("#kontoOk").onclick = () => {
+    const g = l.filter(O => sel.has(O.e.id)); if (!g.length) { $("#kontoMeld").innerHTML = `<div class="meldung fehler">Näischt ugehaakt.</div>`; return; }
+    const d = $("#kontoDatum").value, betrag = runde(g.reduce((a, O) => a + O.betrag, 0));
+    if (!eintragen([{ art: "kontoabgabe", zahlungen: g.map(O => O.e.id), betrag, ...(/^\d{4}-\d{2}-\d{2}$/.test(d) && d !== heuteLux() ? { datum: d } : {}) }]).length) return;
+    zu(); H_MELD = `✓ ${euro(betrag)} op den Konto iwwerwisen`; render();
+  };
+  box.classList.remove("versteckt"); KONTO_OFFEN = true;
+}
 function renderHaut() {
   const box = $("#t-haut");
   if (tipptIn(box)) return;
@@ -1617,10 +1709,12 @@ function renderHaut() {
         + (meineAuf.slice(0, 5).some(a => a.auto) ? AUF_LEGENDE : "") : `<div class="leer">✓ Näischt ze maachen.</div>`}</div>
     <div class="card" id="hKal"><h2 class="hkopf">📅 Deng nächst Deeg<button class="hmehr" data-hgeh="kalender">Alles ›</button></h2>${bald.length ? bald.map(p => kalZeile(p, h, true)).join("")
       : `<div class="leer">Näischt fir dech an de nächste 7 Deeg.</div>`}</div>
+    ${kontoKarte(ich)}
     <div class="card" id="hOp"><h2 class="hkopf">💶 Nach op bei dir<button class="hmehr" data-hgeh="offen">Alles ›</button></h2>${meineRech.map(v => `<div class="hz"><span>🧾 Rechnung maachen: ${esc(v.kaeufer)}</span><button class="chip warn" data-rech="${esc(v.id)}">Maachen ›</button></div>`).join("")}${meineOffen.size || meineRech.length ? [...meineOffen].sort((a, b) => b[1] - a[1]).map(([n, b]) => `<div class="hz"><span>${esc(n)}${Z.verkaeufe.some(v => v.kaeufer === n && v.verkaeufer === ich && v.offen > 0 && v.wart && v.wart.length) ? ` <small class="muted">🏦 Iwwerweisung ugekënnegt</small>` : ""}</span><b class="gelb">${euro(b)}</b></div>`).join("")
       : `<div class="leer">✓ Keen ass dir eppes schëlleg.</div>`}</div>
     <div class="card" id="hStock"><h2 class="hkopf">🍺 Du hues zur Verfügung<button class="hmehr" data-hgeh="bestand">Alles ›</button></h2>${zeilen.join("") || `<div class="leer">Du hues momentan keng Fläschen.</div>`}</div>`;
   aufListeBinden($("#hAuf")); aufListeBinden($("#hKal"));
+  const hk = $("#hKonto"); if (hk) { aufListeBinden(hk); $("#hKontoBtn").onclick = () => kontoFenster(ich); }
   $("#hKal").querySelectorAll("[data-ter]").forEach(d => d.onclick = ev => { if (ev.target.closest("button")) return; const k = d.dataset.ter; if (H_KAL_AUF.has(k)) H_KAL_AUF.delete(k); else H_KAL_AUF.add(k); renderHaut(); });
   rechKnoepfe($("#hOp"));
   // „Fläschen“ auf der Startseite (vom Nutzer, Fassung k): erst die vier Absichten, dann das Formular — alles ohne Seitenwechsel
@@ -2241,7 +2335,7 @@ function aufLink(a) {
   if (r.typ === "liv") { const L = Z.livraisons.find(x => x.lid === r.id); return L ? `<span class="alink" data-alink="liv:${esc(r.id)}">🚚 ${esc(L.kunde)} ›</span>` : ""; }
   if (r.typ === "termin") { const t = Z.termine.find(x => x.tid === r.id); return t ? `<span class="alink" data-alink="termin:${esc(r.id)}">${terminIc(t.typ)} ${esc(t.titel)} ${esc(tagKurz(t.datum))} ›</span>` : ""; }
   if (r.typ === "rech") { const v = Z.vkNachId.get(r.id); return v ? `<span class="alink" data-alink="rech:${esc(r.id)}">🧾 ${v.rech ? esc(v.rech.nr) : "Rechnung maachen"} ›</span>` : ""; }
-  return `<span class="alink" data-alink="${r.typ}:">${{ offen: "Ausstoend", bestand: "Stock", sync: "Synchronisatioun" }[r.typ] || ""} ›</span>`;
+  return `<span class="alink" data-alink="${r.typ}:">${{ offen: "Ausstoend", bestand: "Stock", sync: "Synchronisatioun", konto: "Op den Konto" }[r.typ] || ""} ›</span>`;
 }
 function bisText(d, h) {
   const [j, m, t] = d.split("-").map(Number), wt = WOCHENTAG[new Date(Date.UTC(j, m - 1, t)).getUTCDay()];
@@ -2283,6 +2377,7 @@ function aufHaken(aid, erledigt) {
 function aufGehe(z) {
   const [typ, id] = z.split(/:(.*)/s);
   if (typ === "sync") { SYNC_AUF = true; render(); window.scrollTo(0, 0); return; }
+  if (typ === "konto") { if (!BUCH) BUCH = buchStart(); BUCH.sicht = "konto"; BUCH_MELD = ""; TAB = "buch"; render(); window.scrollTo(0, 0); return; }
   if (typ === "rech") { const v = Z.vkNachId.get(id); if (v && v.rech) rechnungZeigen(id); else rechnungOeffnen(id); return; }
   if (typ === "termin") {
     const t = Z.termine.find(x => x.tid === id); if (!t) return;
@@ -3784,7 +3879,7 @@ function flaschenForm(box, B, P, neu, o) {
 
 /* ---------- Buchhaltung (vom Nutzer, 21.11.2026, Entwurf gezeigt) — im Zahnrad, am Computer im Browser druckbar ---------- */
 // „Ausgaben“ (Platzhalter) hat seinen Platz an „Gratis“ abgegeben (Fassung 22.11. c); kommt mit den Ausgaben selbst zurück
-const BUCH_SICHTEN = { resume: "Résumé", zuelungen: "Zuelungen", verkeef: "Verkéf", rechnungen: "Rechnungen", ausstoend: "Ausstoend", stock: "Stock", gratis: "Gratis", aenner: "Ännerungen" };
+const BUCH_SICHTEN = { resume: "Résumé", zuelungen: "Zuelungen", verkeef: "Verkéf", rechnungen: "Rechnungen", ausstoend: "Ausstoend", stock: "Stock", gratis: "Gratis", aenner: "Ännerungen", konto: "Op den Konto" };
 let BUCH = null, BUCH_MELD = "";
 function buchStart() { const j = heuteLux().slice(0, 4); return { preset: "joer", von: j + "-01-01", bis: j + "-12-31", bier: "", wie: "", verk: "", kunde: "", status: "", grund: "", sicht: "resume", rvon: j + "-01-01", rbis: j + "-12-31" }; }
 function buchPreset(B, p) {
@@ -3800,10 +3895,10 @@ const filterText = B => [B.bier && "Béier: " + bierText(B.bier), B.wie && "Zuel
 /* Tabelle je Sicht: {titel, kopf[], zeilen[][], rechts[] (Spalten-Index rechtsbündig), summe[]} — gleich für Bildschirm, PDF und Excel */
 function buchTabelle(D, sicht) {
   const art = p => postenText(p);
-  if (sicht === "zuelungen") return { titel: "Zuelungen", kopf: ["Nr", "Datum", "Client", "Fir", "Zuelaart", "Verkeefer", "Betrag"], rechts: [6],
+  if (sicht === "zuelungen") return { titel: "Zuelungen", kopf: ["Nr", "Datum", "Client", "Fir", "Zuelaart", "Verkeefer", "Betrag", "Op den Konto"], rechts: [6],
     zeilen: D.zahlungen.map(z => [z.nr, datumKurz(z.datum), z.wer, (z.rech ? "Facture " + z.rech + " · " : "") + (z.vor ? "Virauszuelung · " : "") + art(z.posten) + (z.e.tip ? ` · dovun ${geldT(z.e.tip)} Drénkgeld` : "") + (z.storniert ? " — STORNIERT" : ""),
-      (ZAHLARTEN[z.wie] || "ouni Aart") + (z.wart ? " — UGEKËNNEGT, NACH NET UKOMM" : ""), z.verk, z.storniert || z.wart ? "(" + geldT(z.betrag) + ")" : geldT(z.betrag)]),
-    summe: ["", "", "", `Total (${D.zahlungen.filter(z => !z.storniert && !z.wart).length} Zuelungen, ouni stornéiert/ugekënnegt)`, "", "", geldT(D.resume.agaangen)] };
+      (ZAHLARTEN[z.wie] || "ouni Aart") + (z.wart ? " — UGEKËNNEGT, NACH NET UKOMM" : ""), z.verk, z.storniert || z.wart ? "(" + geldT(z.betrag) + ")" : geldT(z.betrag), z.storniert || z.wart ? "" : z.konto]),
+    summe: ["", "", "", `Total (${D.zahlungen.filter(z => !z.storniert && !z.wart).length} Zuelungen, ouni stornéiert/ugekënnegt)`, "", "", geldT(D.resume.agaangen), ""] };
   if (sicht === "verkeef") return { titel: "Verkéf", kopf: ["Datum", "Client", "Wat", "Verkeefer", "Rechnung", "Bezuelt", "Betrag"], rechts: [6],
     zeilen: D.verkaeufe.map(x => [datumKurz(x.datum), x.v.kaeufer, art(x.posten) + (x.frei ? ` + ${geldT(x.frei)} € fräi Pos.` : ""), x.v.verkaeufer, x.v.rech ? x.v.rech.nr : "",
       x.v.offen <= 0 ? (wieListe(x.v) || "Jo") : x.v.bezahlt > 0 ? `Deelweis (${geldT(x.v.offen)} op)` : "Nee", geldT(x.betrag)]),
@@ -3820,6 +3915,15 @@ function buchTabelle(D, sicht) {
   if (sicht === "gratis") return { titel: "Gratis (net verkaaft)", kopf: ["Datum", "Béier", "Unzuel", "Grond", "Bei wiem", "Bemierkung", "Agedroen vum"], rechts: [2],
     zeilen: D.gratis.map(x => [datumKurz(x.datum), artikelText(x.e.sorte), x.e.n, GRUENDE[x.e.grund], x.e.wer, x.e.notiz || "", x.e.durch || ""]),
     summe: ["Total", "", D.gratis.reduce((a, x) => a + x.e.n, 0), "", "", "", ""] };
+  if (sicht === "konto") { /* Op den Konto (vom Nutzer, 30.11.2026): jede Weitergabe auf den Millebéier-Konto, darunter was noch bei wem liegt */
+    const nr = zahlNummern(Z), wem = id => { const k = Z.kontoStatus.get(id), z = Z.nachId.get(id); if (!z) return id; const v = Z.vkNachId.get(z.ref), L = Z.livraisons.find(x => x.lid === z.ref);
+      return `${(nr.get(id) || "").replace(/^Z-\d{4}-/, "Z-")} ${(v && v.kaeufer) || (L && L.kunde) || ""}`.trim(); };
+    const nach = Object.entries(D.kontoNach);
+    return { titel: "Op den Konto", kopf: ["Datum", "Vum", "Fir", "Betrag"], rechts: [3],
+      zeilen: [...D.kontoAbg.map(A => [datumKurz(A.datum), A.wer, A.zahlungen.map(wem).join(", "), geldT(A.betrag)]),
+        ...(nach.length ? [["", "", "", ""], ["Nach net op den Konto", "", "", ""], ...nach.map(([w, b]) => ["nach net", w, D.kontoOffen.filter(O => O.wer === w).map(O => wem(O.e.id)).join(", "), geldT(b)])] : [])],
+      summe: ["", "", `Total iwwerwisen (${D.kontoAbg.length})`, geldT(runde(D.kontoAbg.reduce((a, A) => a + A.betrag, 0)))] };
+  }
   if (sicht === "aenner") return { titel: "Ännerungen", kopf: ["Wéini", "Wien", "Wat", "Agab"], rechts: [],
     zeilen: D.aenderungen.map(a => [zeitText(a.e.zeit), a.e.durch || "?", a.was, a.text]), summe: null };
   return null;
@@ -3852,7 +3956,7 @@ function renderBuch() {
   ${BUCH_MELD ? `<div class="meldung ok">${esc(BUCH_MELD)}</div>` : ""}
   <div class="card" id="buInhalt">${B.sicht === "resume" ? `<h2>Résumé · ${esc(datumKurz(B.von))} – ${esc(datumKurz(B.bis))}</h2><div class="m">${esc(filterText(B))}</div>
       <div class="kz"><div><span class="m">Verkaaft</span><b>${euro(R.verkauft)}</b></div><div><span class="m">Agaangen</span><b class="gr">${euro(R.agaangen)}</b>${R.tip ? `<small class="m" id="buTip">dovun ${euro(R.tip)} Drénkgeld</small>` : ""}</div>
-        <div><span class="m">Nach op (${esc(datumKurz(B.bis))})</span><b class="gelb">${euro(R.op)}</b>${B.wie ? `<small class="m" id="buOpAll">gëllt fir all Zuelaarten</small>` : ""}</div><div><span class="m">Rechnungen</span><b>${R.rechnungen}</b></div></div>
+        <div><span class="m">Nach op (${esc(datumKurz(B.bis))})</span><b class="gelb">${euro(R.op)}</b>${B.wie ? `<small class="m" id="buOpAll">gëllt fir all Zuelaarten</small>` : ""}</div><div><span class="m">Rechnungen</span><b>${R.rechnungen}</b></div>${R.kontoNach ? `<div><span class="m">Nach net op den Konto</span><b class="gelb" id="buKontoNach">${euro(R.kontoNach)}</b></div>` : ""}</div>
       <h3>No Zuelaart</h3><table class="buchtab">${kv(R.jeWie, k => ZAHLARTEN[k] || "ouni Aart")}</table>
       <h3>No Béier</h3><table class="buchtab"><tr><th></th><th class="r">Fl.</th><th class="r">Fässer</th><th class="r">€</th><th class="r">Gratis</th></tr>
         ${Object.entries(R.jeBier).map(([k, b]) => `<tr><td>${esc(bierText(k))}</td><td class="r">${b.fl}</td><td class="r">${b.faesser}</td><td class="r">${geldT(b.euro)}</td><td class="r">${b.gratis}</td></tr>`).join("") || `<tr><td class="leer">–</td></tr>`}</table>
@@ -3923,7 +4027,7 @@ async function buchPdf(B, D) {
 }
 // Résumé als Tabelle (für PDF/Excel)
 function buchResumeTabelle(D, B = {}) {
-  const R = D.resume, z = [["Verkaaft", geldT(R.verkauft)], ["Agaangen", geldT(R.agaangen)], ...(R.tip ? [["dovun Drénkgeld", geldT(R.tip)]] : []), [B.wie ? "Nach op (Stand Enn, gëllt fir all Zuelaarten)" : "Nach op (Stand Enn)", geldT(R.op)], ["Rechnungen", String(R.rechnungen)], ["", ""]];
+  const R = D.resume, z = [["Verkaaft", geldT(R.verkauft)], ["Agaangen", geldT(R.agaangen)], ...(R.tip ? [["dovun Drénkgeld", geldT(R.tip)]] : []), [B.wie ? "Nach op (Stand Enn, gëllt fir all Zuelaarten)" : "Nach op (Stand Enn)", geldT(R.op)], ["Rechnungen", String(R.rechnungen)], ...(R.kontoNach ? [["Nach net op den Konto", geldT(R.kontoNach)]] : []), ["", ""]];
   for (const [k, w] of Object.entries(R.jeWie)) z.push(["Zuelaart: " + (ZAHLARTEN[k] || "ouni Aart"), geldT(w)]);
   z.push(["", ""]);
   for (const [k, b] of Object.entries(R.jeBier)) z.push([`Béier: ${bierText(k)} (${b.fl} Fl., ${b.faesser} Fässer, ${b.gratis} gratis)`, geldT(b.euro)]);
@@ -4144,6 +4248,7 @@ function mittenImEintrag() {
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return true;
   if (TAB === "einst" && EFORM) return true;
   if (TAB === "kalender" && A_EDIT) return true;
+  if (KONTO_OFFEN) return true;
   if (FORM && (kundeLabel(FORM.k) || Object.values(FORM.n).some(n => n > 0) || FORM.betrag != null)) return true;
   if (BFORM && String(BFORM.n).trim()) return true;
   if (KFORM) return true;

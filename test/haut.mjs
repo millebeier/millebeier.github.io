@@ -186,6 +186,38 @@ await p.evaluate(() => { Object.defineProperty(document, "visibilityState", { ge
   Object.defineProperty(document, "visibilityState", { get: () => "visible", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
 await p.evaluate(() => { TAB = "bestand"; render(); });
 ist("Stock nach 6 min: wieder die vier Knöpfe", await p.evaluate(() => [document.querySelectorAll("#bForm .pk").length, document.querySelectorAll("[data-abs]").length]), [0, 4]);
+// Op den Konto (vom Nutzer, 30.11.2026): Karte auf der Startseite und Fenster zum Weitergeben
+{ const k = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const kf = []; k.on("pageerror", e => kf.push(e.message));
+  await k.route(/workers\.dev/, r => r.abort());
+  await k.addInitScript(() => { window.OHNE_ALTIMPORT = true; });
+  await k.goto(new URL("../index.html", import.meta.url).href);
+  await k.evaluate(() => { localStorage.clear(); localStorage.setItem("millebeier_v1", JSON.stringify({ code: "x", ich: "Laurent" })); });
+  await k.reload();
+  const daten = d => k.evaluate(d => {
+    eintragen([{ art: "abfuellung", sorte: "NEIPA", n: 80 }, { art: "bewegung", sorte: "NEIPA", n: 30, von: "Lager", an: "Laurent" },
+      { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Colbach Philippe", posten: [{ sorte: "NEIPA", n: 20 }], betrag: 60 },
+      { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Scheuer Claude", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 },
+      { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Karte Kevin", posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6 }]);
+    const v = n => Z.verkaeufe.find(x => x.kaeufer === n).id;
+    eintragen([{ art: "zahlung", ref: v("Colbach Philippe"), betrag: 60, wie: "wero", datum: d }, { art: "zahlung", ref: v("Scheuer Claude"), betrag: 12, wie: "bar", datum: d },
+      { art: "zahlung", ref: v("Karte Kevin"), betrag: 6, wie: "sumup", datum: d }]); TAB = "haut"; render(); }, d);
+  await daten("2026-11-20");
+  ist("Konto: Zahlungen vor dem Stichtag → keine Karte", await k.locator("#hKonto").count(), 0);
+  await k.evaluate(() => { localStorage.setItem("millebeier_v1_probe", "[]"); SERVER = []; AUSGANG = []; merke(SP_PROBE, []); merke(SP_DATEN, []); merke(SP_AUSGANG, []); neuRechnen(); render(); });
+  await daten("2026-12-05");
+  ist("Konto-Karte: WERO und Bar, nicht SumUp, mit Summe", await k.locator("#hKonto").innerText(), t => t.includes("Bei dir, nach net op den Konto") && t.includes("WERO · Colbach Philippe") && t.includes("Bar · Scheuer Claude") && !t.includes("Karte Kevin") && t.includes("72 €"));
+  await k.click("#hKontoBtn"); await warte(300);
+  ist("Fenster: beide angehakt, 72 €, Text für die Bank", [await k.locator("#kontoWahl [data-kz]:checked").count(), await k.locator("#kontoSum").innerText(), await k.inputValue("#kontoText")], ([n, s, t]) => n === 2 && s === "72 €" && t.startsWith("Colbach Philippe 60 / Scheuer Claude 12") && t.includes("NEIPA"));
+  await k.locator("#kontoWahl [data-kz]").nth(1).uncheck(); await warte(200);
+  ist("abhaken rechnet neu", [await k.locator("#kontoSum").innerText(), await k.inputValue("#kontoText")], ["60 €", "Colbach Philippe 60 – NEIPA"]);
+  await k.fill("#kontoDatum", "2026-12-08"); await k.click("#kontoOk"); await warte(400);
+  ist("gespeichert: Fenster zu, Meldung, nur noch Bar offen", [await k.locator("#kontoWahl").isVisible(), await k.locator("#t-haut").innerText(), await k.evaluate(() => [Z.kontoAbgaben.map(A => [A.betrag, A.datum, A.wer]), Z.kontoOffen.map(O => O.wem)])],
+    ([vis, t, z]) => !vis && t.includes("✓ 60 € op den Konto iwwerwisen") && JSON.stringify(z) === JSON.stringify([[[60, "2026-12-08", "Laurent"]], ["Scheuer Claude"]]));
+  await warte(900); await k.click('#hKonto [data-alink="konto:"]'); await warte(300);
+  ist("„Alles ›“ → Buchhaltung „Op den Konto“", await k.evaluate(() => [TAB, BUCH.sicht]), ["buch", "konto"]);
+  ist("keine Seitenfehler (Konto)", kf, []);
+  await k.close(); }
 ist("keine Seitenfehler", seitenfehler, []);
 await b.close();
 console.log(fehler ? `${fehler} Fehler` : "Startseite: alles bestanden");

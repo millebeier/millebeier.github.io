@@ -218,6 +218,23 @@ await p.click('#zahlWahl [data-wie="bar"]'); await warte(300);
 ist("Deelbetrag 15 bei 12 offen: 3 € Drénkgeld, nichts mehr offen, Kasse +15", await p.evaluate(k => { const v = Z.verkaeufe.find(x => x.kaeufer === "Tipper"); return [v.offen, v.tip, Z.kasse - k]; }, kasseVor), [0, 3, 15]);
 await p.evaluate(() => { TAB = "buch"; BUCH = null; render(); }); await warte(300);
 ist("Résumé: dovun Drénkgeld", await p.evaluate(() => (document.querySelector("#buTip") || {}).textContent), t => typeof t === "string" && t.includes("Drénkgeld"));
+// Op den Konto in der Buchhaltung (vom Nutzer, 30.11.2026)
+await p.evaluate(() => { eintragen([{ art: "bewegung", sorte: "NEIPA", n: 6, von: "Lager", an: "Laurent" }, { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Konto Karl", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18 },
+  { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Konto Klara", posten: [{ sorte: "NEIPA", n: 0 || 1 }], betrag: 3 }]);
+  const v = n => Z.verkaeufe.find(x => x.kaeufer === n).id;
+  eintragen([{ art: "zahlung", ref: v("Konto Karl"), betrag: 18, wie: "wero", datum: "2026-12-05" }, { art: "zahlung", ref: v("Konto Klara"), betrag: 3, wie: "bar", datum: "2026-12-06" }]);
+  const z = Z.liste.find(e => e.art === "zahlung" && e.ref === v("Konto Karl"));
+  eintragen([{ art: "kontoabgabe", zahlungen: [z.id], betrag: 18, datum: "2026-12-09" }]);
+  TAB = "buch"; BUCH = { ...buchStart(), von: "2026-01-01", bis: "2026-12-31", sicht: "zuelungen" }; render(); });
+await warte(300);
+{ const zt = await p.locator("#buInhalt").innerText();
+  ist("Zuelungen: Spalte Op den Konto (Datum vum, nach beim)", zt, t => t.includes("Op den Konto") && t.includes("9.12.2026 vum Laurent") && t.includes("nach beim Laurent")); }
+await p.click('[data-bus="konto"]'); await warte(300);
+{ const kt = await p.locator("#buInhalt").innerText();
+  ist("Ansicht Op den Konto: Weitergabe, nach net, Total", kt, t => t.includes("9.12.2026") && t.includes("Konto Karl") && t.includes("Nach net op den Konto") && t.includes("Konto Klara") && t.includes("Total iwwerwisen (1)")); }
+await p.click('[data-bus="resume"]'); await warte(300);
+ist("Résumé: Nach net op den Konto", await p.evaluate(() => (document.querySelector("#buKontoNach") || {}).textContent), "3 €");
+ist("Komplett-Excel: Blatt Op den Konto", await p.evaluate(() => { const bl = exportBlaetter(Z, zeitText).find(x => x.name === "Op den Konto"); return bl && bl.zeilen.map(r => r[4]); }), ["op den Konto", "nach net op den Konto"]);
 ist("keine Seitenfehler", konsole, []);
 await browser.close();
 console.log(fehler ? `${fehler} Prüfung(en) fehlgeschlagen` : "alles gut");

@@ -360,6 +360,18 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   Kasse und `kasseNach` mit vollem Betrag, `Z.trinkgeld` gesamt. Verkauf/Bestellung/Umsatz/Rechnung bleiben beim eigentlichen Betrag. Anzeige:
   „✓ 60 € bezuelt · Bar (dovun 6 € Drénkgeld)“ bzw. „✓ bezuelt (+ 6 € Drénkgeld)“, Iwwersiicht unter der Kasse, Verlauf, Buchhaltung (Kassenbuch-Zeile
   „dovun … Drénkgeld“, Résumé „dovun Drénkgeld“ unter Agaangen, auch PDF/Excel). Gilt auch für angekündigte Überweisungen (`wart` + `tip`): Hinweis „🏦 … · 60 € (dovun 6 € Drénkgeld)“, zählt erst nach „✓ Ukomm“; „Aanescht bezuelt“ übernimmt das tip (Fassung 29.11. c).
+- **Op den Konto** (vom Nutzer, 30.11.2026, Fassung a; Entwürfe als Bild gezeigt, mit den anderen abgesprochen): WERO landet auf privaten Konten
+  (Millebéier hat keine Nummer für WERO), Bar bei dem, der kassiert; weitergegeben wird später per Überweisung auf den Millebéier-Konto.
+  Eingetragen wird weiter der **Zahltag des Clients** mit WERO/Bar. **Stichtag** `KONTO_AB` = 2026-12-01 (Zahltag davor = gilt als weitergegeben;
+  Tests setzen `window.KONTO_AB_TEST`). Das Geld ist bei dem, der die Zahlung **eingetragen** hat (`durch`; „Bei wiem ass d'Geld?“ bewusst nicht gefragt).
+  `rechne`: `Z.kontoOffen` (wer, wem, betrag inkl. Drénkgeld, datum, posten), `Z.kontoAbgaben`, `Z.kontoStatus` (je Zahlung abgabe/vir/offen); SumUp
+  und Iwwerweisung = direkt. Eintrag **`kontoabgabe`** (zahlungen[] = ids, betrag, datum? nur wenn nicht heute; durch = wer überwiesen hat), Löschen im
+  Verlauf = wieder offen. **Startseite**: Karte „🏦 Bei dir, nach net op den Konto“ (nur meine, max. 5, Zesummen, `kontoKarte`) mit „🏦 Op den
+  Millebéier-Konto iwwerwisen“ → Fenster `#kontoWahl` (`kontoFenster`: alle angehakt, Summe, Datum, „Text fir d'Bank“ zum Kopieren `kontoBankText`,
+  max. 140 Zeichen; zählt in `mittenImEintrag`); „Alles ›“ → Buchhaltung „Op den Konto“. **Buchhaltung**: Zuelungen mit Spalte „Op den Konto“
+  (`kontoText`: „9.12.2026 vum Laurent“ / „nach beim X“ / „virum Stichdag“ / „direkt“), neue Ansicht **„Op den Konto“** (Weitergaben im Zeitraum + „Nach
+  net op den Konto“ je Person, Total), Résumé „Nach net op den Konto“, PDF/Excel; Komplett-Excel Blatt „Op den Konto“. 💡 „… nach op den Konto
+  iwwerweisen“ ab 14 Tagen (`AUF_GRENZE.konto`, je Person, 7 Tage). Wortlaut **„op den Konto“** (nicht „op d'Konto“), **nicht „Kassebuch“** schreiben.
 - **Bezahl-Knöpfe in Ausstoend** (vom Nutzer, 22.11.2026, Fassung i, Entwurf gezeigt: „Alles bezuelt“ war verwirrend): Karte = Käufer. Ein offener
   Verkauf → roter Knopf „<Betrag> bezuelt ✓“; mehrere → je Verkauf ein roter Knopf „<Betrag> bezuelt ✓“ (`data-vbez`, vom Nutzer: rot, damit man
   sieht, dass man klicken kann), unten abgesetzt „Béid zesummen: …“ / „All n zesummen: … bezuelt ✓“ und der Satz „Deelbetrag geet op deen eelsten
@@ -440,14 +452,6 @@ Script lief nicht, und damit auch kein automatisches Update. In Code auf einer Z
   (48 → 60 → 50, Verlauf; Gegenprobe gemacht).
 
 ## Ideen, nicht gebaut
-**„Op den Konto“ (vorgeschlagen 29.11.2026, Entwürfe als Bild gezeigt, NICHT bauen — Nutzer fragt erst die anderen):** WERO landet auf
-privaten Konten (Millebéier hat keine Nummer für WERO), Bar ebenso bei dem, der kassiert; weitergegeben wird später per Überweisung aufs
-Millebéier-Konto. Eingetragen wird weiter der **Zahltag des Clients** mit WERO/Bar. Vorschlag: Startseite-Karte „🏦 Bei dir, nach net op den
-Konto“ (WERO/Bar, die ich eingetragen habe) mit Knopf „Op den Millebéier-Konto iwwerwisen“ (anhaken, Datum, Text für die Bank kopieren);
-Buchhaltung: Spalte „Op den Konto“ in Zuelungen (SumUp/Iwwerweisung = direkt), Liste/Excel-Blatt „Op den Konto“, „Nach net op den Konto“ je
-Person; 💡 nach 14 Tagen. Vom Nutzer schon entschieden: **mit Stichtag** (Zahlungen davor gelten als weitergegeben; zählt das Zahlungsdatum,
-nicht das Bestelldatum), Wortlaut **„op den Konto“** (nicht „op d'Konto“), in der Buchhaltung **nicht „Kassebuch“** schreiben. Offen: ob
-„Bei wiem ass d'Geld?“ im Zahlungsfenster nötig ist (sonst = wer einträgt). „Alles ›“ der Karte → Buchhaltung „Op den Konto“ (alle vier + bisherige Überweisungen); Karte zeigt nur meine, max. 5 (vorgeschlagen, Antwort offen).
 **Durchsicht aus Brauer-Sicht (17.11.2026), Antwort des Nutzers:** **Startseite und Reiter unten gebaut** (Fassung 17.11. a, siehe
 Aufbau). Später vielleicht: +6/+24-Knöpfe, Packs/Sonderpreise. **Abgelehnt** (vom Nutzer): Stand-Verkauf ohne
 Namen (Stand wird am Ende gesammelt unter Firma eingetragen), „Bargeld bei wem“, Fässer als Leihgut (sind keins), Rückgängig-Leiste,
