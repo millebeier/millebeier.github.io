@@ -101,9 +101,12 @@ ist("leerer Filter: Hinweis", await p.locator("#t-kalender").innerText(), t => t
 await p.click('[data-kfil=""]');
 
 // Just meng
-await p.click('[data-ksicht="meng"]');
-ist("Just meng: ohne Stand von Marc", await p.locator("#t-kalender").innerText(), t => !t.includes("Chrëschtmaart") && t.includes("Braudag") && t.includes("Reimen"));
-await p.click('[data-ksicht="kommend"]');
+ist("Namensreihe statt Just meng", await p.locator('#t-kalender .seg.wer button').allInnerTexts(), t => t[0] === "All" && t[1] === "Laurent");
+await p.click('[data-kwer="Laurent"]');
+ist("Laurent: ohne Stand von Marc", await p.locator("#t-kalender").innerText(), t => !t.includes("Chrëschtmaart") && t.includes("Braudag") && t.includes("Reimen"));
+await p.click('[data-kwer="Marc"]');
+ist("Marc: sein Stand da", await p.locator("#t-kalender").innerText(), t => t.includes("Chrëschtmaart"));
+await p.click('[data-kwer=""]');
 
 // Aufklappen, ändern, löschen
 const brau = await p.evaluate(() => Z.termine.find(t => t.typ === "braudag").tid);

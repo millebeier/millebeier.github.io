@@ -111,6 +111,10 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   gewünschte Rechnung fehlt) mit „n op“; aufgeklappt offene zuerst. Beim Öffnen nur der aktuelle Monat offen, nach 5 min weg zurück (Status auch,
   `ZUKLAPPEN.livraisons`). **Suche geht über beide Status** und öffnet alle Monate. Sprung zu einer Bestellung (`aufGehe("liv:…")`) wählt Status
   und Monat selbst. Neue/geänderte Bestellung → Ze liwweren. Startseite „Bestellungen“ → mein Name + Ze liwweren. Das 40er-Limit ist weg.
+  **Namensreihe auch in Kalender, Aufgaben und Verlauf** (vom Nutzer, 30.11.2026, Fassung d, Bild gezeigt): Kalender „Kommend / Alles“ + Namen
+  (`KAL_WER`: Termin mit ihm in „Wien ass dobäi?“ oder ohne Namen, Bestellung mit ihm als Kontakt/Huelen aus) statt „Just meng“; Aufgaben „Op /
+  Erleedegt“ + Namen (`A_WER`: `aufFuerMich` bzw. bei Erleedegt fir ihn oder All); beide nach 5 min weg zurück auf All. Verlauf: Namen = wer eingetragen
+  hat (`VL_WER`, `#vlWer` über dem Suchfeld) und **Tag als Zwischenüberschrift** (`.vltag`: Haut, Gëschter, „Sa 28.11.“), in der Zeile nur die Uhrzeit.
   **Bestellung ändern** (vom Nutzer, Fassung z): nur geplante, Knopf „✎ Änneren“ → Formular vorbelegt (`LFORM.ersetzt`),
   scrollt den Formular-Anfang unter den festen Kopf (`lFormOben`; Fassung i beim Ändern, Fassung k auch bei „Nei Bestellung“),
   nach Späicheren/Ofbriechen ganz nach oben (Fassung l),

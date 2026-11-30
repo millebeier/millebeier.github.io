@@ -44,9 +44,12 @@ await p.click('#aNeu [data-af="ok"]'); await warte(200);
 const zeilen = () => p.evaluate(() => [...document.querySelectorAll("#t-kalender .aufz .atx")].map(x => x.innerText.replace(/\s+/g, " ")));
 ist("Überfällige zuerst, für Marc, „war bis gëschter“", await zeilen(), z => z[0].startsWith("Hopfen kafen") && z[0].includes("war bis gëschter") && z[0].includes("fir Marc"));
 ist("Kasten zählt: 2 op · 1 iwwerfälleg", await txt('[data-kber="aufgaben"]'), t => t.includes("2 op · 1 iwwerfälleg"));
-await p.click('[data-asicht="meng"]');
-ist("Just meng: nur meine", await zeilen(), z => z.length === 1 && z[0].startsWith("Etiketten"));
-await p.click('[data-asicht="op"]');
+ist("Namensreihe statt Just meng: All, Laurent (ich), …", await p.locator('#t-kalender .seg.wer button').allInnerTexts(), t => t[0] === "All" && t[1] === "Laurent" && t.length === 5);
+await p.click('[data-awer="Laurent"]');
+ist("Laurent: nur meine", await zeilen(), z => z.length === 1 && z[0].startsWith("Etiketten"));
+await p.click('[data-awer="Marc"]');
+ist("Marc: nur seine", await zeilen(), z => z.length === 1 && z[0].startsWith("Hopfen kafen"));
+await p.click('[data-awer=""]');
 
 // Abhaken und zurückholen
 await p.click('.aufz:has-text("Etiketten bestellen") [data-ahak]');
@@ -124,8 +127,9 @@ const jz = () => p.evaluate(() => { const z = [...document.querySelectorAll("#t-
 ist("👥 und Stand 0 vu 2", await jz(), t => t.includes("👥 Etiketten opklewen") && t.includes("jidderee") && t.includes("0 vu 2"));
 await p.click('.aufz:has-text("Etiketten opklewen") [data-ahak]'); await warte(200);
 ist("ich abgehakt: 1 vu 2, bleibt in Op, mein Kästchen ✓", [await jz(), await p.locator('.aufz:has-text("Etiketten opklewen") .abox.an').count()], v => v[0].includes("1 vu 2") && v[0].includes("✓ Laurent") && v[1] === 1);
-await p.click('[data-asicht="meng"]');
-ist("Just meng: bei mir weg", await jz(), "");
+await p.click('[data-awer="Laurent"]');
+ist("Laurent: bei mir weg", await jz(), "");
+await p.click('[data-awer=""]');
 await p.evaluate(() => { EIN.ich = "Jeff"; eintragen([{ art: "aufhak", aid: Z.aufgaben.find(a => a.text === "Etiketten opklewen").aid }]); EIN.ich = "Laurent"; render(); });
 await p.click('[data-asicht="erl"]');
 ist("alle durch: unter Erleedegt", await jz(), t => t.includes("Etiketten opklewen"));

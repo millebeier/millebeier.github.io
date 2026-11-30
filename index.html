@@ -51,6 +51,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px so
 .zahnrad .badge{position:absolute;top:-4px;right:-6px;background:var(--akzent);color:#fff;border-radius:9px;font-size:11px;padding:1px 5px;font-weight:700;border:1px solid #000;line-height:1.3}
 /* Kalender */
 .tmonat{color:var(--akzent2);font-weight:700;font-size:15px;margin:14px 0 2px}
+.vltag{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .seg.wer{display:flex;gap:5px;margin:0}.seg.wer button{flex:1 1 0;min-width:0;padding:10px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.seg.wer button.all{flex:.75 1 0}
 .lmon{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 2px;color:var(--text);font:inherit}
 .lmon.rot{border-color:#7a1c1c;background:#241212}.lmon .s{font-size:18px}.lmon .t{flex:1;min-width:0}.lmon .t b{font-size:15px}.lmon .t small{display:block;color:var(--muted);font-size:13px;margin-top:1px}
@@ -443,7 +444,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "30.11.2026 c";
+const FASSUNG = "30.11.2026 d";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -1583,7 +1584,7 @@ const ZUKLAPPEN = {
   uebersicht: () => { ARCHIV_UEB = false; OFFEN_SORTE = ""; },
   haut: () => { H_HUELEN = null; H_MELD = ""; H_KAL_AUF.clear(); H_VERK = false; },
   livraisons: () => { L_MON = {}; L_STATUS = "zu"; },
-  kalender: () => { KAL_AUF.clear(); KAL_FILTER.clear(); KAL_MELD = ""; A_MELD = ""; A_INLINE = null; AUF_SICHT = "op"; },
+  kalender: () => { KAL_AUF.clear(); KAL_FILTER.clear(); KAL_MELD = ""; A_MELD = ""; A_INLINE = null; AUF_SICHT = "op"; KAL_WER = ""; A_WER = ""; },
 };
 const ZU_WEG = {};
 let HAUT_WEG = null; // seit wann die App im Hintergrund ist (für die Startseite nach 5 min) // Reiter → seit wann nicht mehr dort
@@ -2125,6 +2126,7 @@ function renderKundenForm(box) {
 /* ---------- Kalender (vom Nutzer, 16.11.2026) ----------
    📅 oben neben dem Zahnrad. Gemeinsame Termine (Eintrag `termin`, je tid gilt der neueste, weg = gelöscht) und – nur in der
    App, nicht im Abo – die geplanten Bestellungen. Abonnieren über den Worker (/kalender/<schlüssel>.ics), Schlüssel aus dem Code. */
+let KAL_WER = "", A_WER = ""; /* Namensreihe in Kalender und Aufgaben (vom Nutzer, 30.11.2026, Fassung d; vorher „Just meng“) */
 let KALFORM = null, KAL_SICHT = "kommend", KAL_SCHLUESSEL = "", KAL_MELD = "";
 const KAL_AUF = new Set();
 const KAL_FILTER = new Set(); // Arten (und "bestellung"); leer = alle (vom Nutzer, Fassung d)
@@ -2183,7 +2185,9 @@ function renderKalender() {
   let liste = kalenderPunkte(Z);
   if (KAL_SICHT !== "alles") liste = liste.filter(p => p.datum >= heute);
   if (KAL_FILTER.size) liste = liste.filter(p => KAL_FILTER.has(p.quelle === "bestellung" ? "bestellung" : p.typ));
-  if (KAL_SICHT === "meng") liste = liste.filter(p => p.quelle === "bestellung" ? (p.liv.kontakt === EIN.ich || p.liv.aus === EIN.ich) : (p.wer || []).includes(EIN.ich));
+  if (KAL_WER && !Z.cfg.leute.includes(KAL_WER)) KAL_WER = "";
+  /* Name = er ist dabei (ohne Namen = alle, wie auf der Startseite) bzw. Kontakt / Huelen aus der Bestellung */
+  if (KAL_WER) liste = liste.filter(p => p.quelle === "bestellung" ? (p.liv.kontakt === KAL_WER || p.liv.aus === KAL_WER) : !(p.wer || []).length || p.wer.includes(KAL_WER));
   let monat = "", html = "";
   for (const p of liste) {
     const m = p.datum.slice(0, 7);
@@ -2191,10 +2195,10 @@ function renderKalender() {
     html += kalZeile(p, heute);
   }
   const url = KAL_SCHLUESSEL && WORKER_URL ? WORKER_URL.replace(/\/+$/, "") + "/kalender/" + KAL_SCHLUESSEL + ".ics" : "";
-  box.innerHTML = kalKaesten() + `<div class="card" style="padding:10px 14px"><div class="seg drei" style="margin:0">
+  box.innerHTML = kalKaesten() + `<div class="card" style="padding:10px 14px"><div class="seg" style="margin:0">
       <button data-ksicht="kommend" class="${KAL_SICHT === "kommend" ? "an" : ""}">Kommend</button>
-      <button data-ksicht="alles" class="${KAL_SICHT === "alles" ? "an" : ""}">Alles</button>
-      <button data-ksicht="meng" class="${KAL_SICHT === "meng" ? "an" : ""}">Just meng</button></div>
+      <button data-ksicht="alles" class="${KAL_SICHT === "alles" ? "an" : ""}">Alles</button></div>
+      <div style="margin-top:8px">${werReihe("kwer", KAL_WER)}</div>
       <div class="tfilter"><button data-kfil="" class="alle ${KAL_FILTER.size ? "" : "an"}">All</button>${[...Object.keys(TERMIN_ARTEN), "bestellung"].map(k =>
         `<button data-kfil="${k}" class="${KAL_FILTER.has(k) ? "an" : ""}" aria-label="${esc(k === "bestellung" ? "Bestellungen" : TERMIN_ARTEN[k].txt)}" title="${esc(k === "bestellung" ? "Bestellungen" : TERMIN_ARTEN[k].txt)}">${terminIc(k)}</button>`).join("")}</div></div>
     <div class="card"><h2>📅 Kalenner</h2>
@@ -2217,6 +2221,7 @@ function renderKalender() {
   if (af && A_INLINE) aufFormBinden(af, A_INLINE.F, () => renderKalender(), text => { KAL_MELD = `✓ Aufgab agedroen: ${text}`; A_INLINE = null; renderKalender(); }, () => { A_INLINE = null; renderKalender(); });
   if (WORKER_URL && !KAL_SCHLUESSEL && EIN.code) kalenderSchluessel(EIN.code).then(k => { KAL_SCHLUESSEL = k; if (TAB === "kalender") renderKalender(); }).catch(() => {});
   box.querySelectorAll("[data-ksicht]").forEach(b => b.onclick = () => { KAL_SICHT = b.dataset.ksicht; KAL_MELD = ""; renderKalender(); });
+  box.querySelectorAll("[data-kwer]").forEach(b => b.onclick = () => { KAL_WER = b.dataset.kwer; KAL_MELD = ""; renderKalender(); });
   box.querySelectorAll("[data-kfil]").forEach(b => b.onclick = () => {
     const k = b.dataset.kfil;
     if (!k) KAL_FILTER.clear(); else KAL_FILTER.has(k) ? KAL_FILTER.delete(k) : KAL_FILTER.add(k);
@@ -2466,18 +2471,22 @@ function kalKaestenBinden(box) {
 function renderAufgaben(box) {
   const h = heuteLux(), S = aufStand();
   if (!AFORM) AFORM = leereAufgabe();
-  const liste = AUF_SICHT === "erl" ? S.erl : AUF_SICHT === "meng" ? S.op.filter(a => aufFuerMich(a, EIN.ich)) : S.op;
+  if (A_WER && !Z.cfg.leute.includes(A_WER)) A_WER = "";
+  if (AUF_SICHT === "meng") { AUF_SICHT = "op"; A_WER = EIN.ich; } /* alte Vorgabe */
+  /* Name = seine Aufgaben und die für All; bei „Jidderee muss“ verschwindet sie bei ihm, sobald er abgehakt hat */
+  const liste = (AUF_SICHT === "erl" ? S.erl : S.op).filter(a => !A_WER || (AUF_SICHT === "erl" ? a.fuer.includes(A_WER) || a.fuer.includes("All") : aufFuerMich(a, A_WER)));
   box.innerHTML = kalKaesten() + `
     <div class="card" id="aNeu">${aufFormHtml(AFORM, "")}${A_MELD ? `<div class="meldung ok">${esc(A_MELD)}</div>` : ""}</div>
-    <div class="card"><div class="seg drei" style="margin:0 0 6px">
+    <div class="card"><div class="seg" style="margin:0">
       <button data-asicht="op" class="${AUF_SICHT === "op" ? "an" : ""}">Op</button>
-      <button data-asicht="meng" class="${AUF_SICHT === "meng" ? "an" : ""}">Just meng</button>
       <button data-asicht="erl" class="${AUF_SICHT === "erl" ? "an" : ""}">Erleedegt</button></div>
+      <div style="margin:8px 0 6px">${werReihe("awer", A_WER)}</div>
       ${liste.length ? liste.map(a => aufZeile(a, h, false, true)).join("") : `<div class="leer">${AUF_SICHT === "erl" ? "Déi lescht 30 Deeg näischt ofgehaakt." : "✓ Näischt ze maachen."}</div>`}
       ${AUF_SICHT !== "erl" && liste.some(a => a.auto) ? AUF_LEGENDE : ""}</div>`;
   kalKaestenBinden(box);
   aufFormBinden($("#aNeu"), AFORM, () => renderKalender(), text => { A_MELD = `✓ Agedroen: ${text}`; AFORM = leereAufgabe(); renderKalender(); });
   box.querySelectorAll("[data-asicht]").forEach(b => b.onclick = () => { AUF_SICHT = b.dataset.asicht; A_MELD = ""; renderKalender(); });
+  box.querySelectorAll("[data-awer]").forEach(b => b.onclick = () => { A_WER = b.dataset.awer; A_MELD = ""; renderKalender(); });
   aufListeBinden(box);
   box.querySelectorAll("[data-aauf]").forEach(t => t.onclick = ev => {
     if (ev.target.closest("button, input, .aform, [data-alink]")) return;
@@ -4097,13 +4106,13 @@ async function rechnungenSammelPdf(liste, B) {
 
 /* ---------- Verlauf ---------- */
 let VERLAUF_MAX = 100;
-let VERLAUF_Q = "";
+let VERLAUF_Q = "", VL_WER = ""; /* Namensreihe im Verlauf = wer eingetragen hat (vom Nutzer, 30.11.2026, Fassung d) */
 function renderVerlauf() {
   const box = $("#t-verlauf");
   // Suchfeld (vom Nutzer, 22.11.): bleibt stehen, nur die Liste darunter wird neu gebaut
   if (!$("#vlSuche")) {
     box.innerHTML = `<div class="zbk"></div><div class="card"><h2>📜 Verlaf</h2>
-      <input id="vlSuche" type="search" placeholder="🔍 Sichen (Numm, Béier, Betrag, wien …)" value="${esc(VERLAUF_Q)}" autocomplete="off"><div id="vlListe"></div></div>`;
+      <div id="vlWer"></div><input id="vlSuche" type="search" placeholder="🔍 Sichen (Numm, Béier, Betrag, wien …)" value="${esc(VERLAUF_Q)}" autocomplete="off" style="margin-top:10px"><div id="vlListe"></div></div>`;
     $("#vlSuche").oninput = e => { VERLAUF_Q = e.target.value; VERLAUF_MAX = 100; renderVerlaufListe(); };
   }
   renderVerlaufListe();
@@ -4112,17 +4121,24 @@ function renderVerlaufListe() {
   const box = $("#vlListe"); if (!box) return;
   const offenIds = new Set(AUSGANG.map(e => e.id));
   const q = VERLAUF_Q.trim().toLowerCase();
-  const passt = e => !q || q.split(/\s+/).every(w => (beschreibe(e, Z) + " " + (e.durch || "") + " " + zeitText(e.zeit)).toLowerCase().includes(w));
+  if (VL_WER && !Z.cfg.leute.includes(VL_WER)) VL_WER = "";
+  const wb = $("#vlWer"); if (wb) { wb.innerHTML = werReihe("vwer", VL_WER); wb.querySelectorAll("[data-vwer]").forEach(b => b.onclick = () => { VL_WER = b.dataset.vwer; VERLAUF_MAX = 100; renderVerlaufListe(); }); }
+  const passt = e => (!VL_WER || e.durch === VL_WER) && (!q || q.split(/\s+/).every(w => (beschreibe(e, Z) + " " + (e.durch || "") + " " + zeitText(e.zeit)).toLowerCase().includes(w)));
   const alle = [...Z.liste].reverse().filter(passt);
   const zeige = alle.slice(0, VERLAUF_MAX);
-  box.innerHTML = `${q ? `<div class="hinweis" style="margin:8px 0 0">${alle.length} fonnt</div>` : ""}
+  /* Tag als Zwischenüberschrift: Haut, Gëschter, Sa 28.11. (vom Nutzer, Fassung d) */
+  const h = heuteLux(), gestern = plusTage(h, -1); let tag = "";
+  const tagKopf = d => d === h ? "Haut" : d === gestern ? "Gëschter" : `${WOCHENTAG[new Date(d + "T12:00:00Z").getUTCDay()]} ${+d.slice(8, 10)}.${+d.slice(5, 7)}.${d.slice(0, 4) !== h.slice(0, 4) ? d.slice(0, 4) : ""}`;
+  const uhr = t => new Date(t).toLocaleTimeString("de-LU", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  box.innerHTML = `${q || VL_WER ? `<div class="hinweis" style="margin:8px 0 0">${alle.length} fonnt</div>` : ""}
     ${zeige.length ? zeige.map(e => {
+      const d = tagVon(e.zeit), kopf = d !== tag ? `<div class="vltag">${esc(tagKopf(d))}</div>` : ""; tag = d;
       const weg = Z.storniert.get(e.id);
       const kann = e.art !== "storno" && !weg;
-      return `<div class="log ${weg ? "weg" : ""}"><div class="lt"><div>${esc(beschreibe(e, Z))}</div>
-        <small>${zeitText(e.zeit)} · ${esc(e.durch || "?")}${offenIds.has(e.id) ? " · ⏳ nach net geschéckt" : ""}${weg ? ` · geläscht vum ${esc(weg.durch || "?")}` : ""}</small></div>
+      return `${kopf}<div class="log ${weg ? "weg" : ""}"><div class="lt"><div>${esc(beschreibe(e, Z))}</div>
+        <small>${uhr(e.zeit)} · ${esc(e.durch || "?")}${offenIds.has(e.id) ? " · ⏳ nach net geschéckt" : ""}${weg ? ` · geläscht vum ${esc(weg.durch || "?")}` : ""}</small></div>
         ${kann ? `<button class="zurueck" data-storno="${esc(e.id)}" aria-label="Läschen" title="Läschen">✕</button>` : ""}</div>`;
-    }).join("") : `<div class="leer">${q ? "Näischt fonnt." : "Nach näischt agedroen."}</div>`}
+    }).join("") : `<div class="leer">${q || VL_WER ? "Näischt fonnt." : "Nach näischt agedroen."}</div>`}
     ${alle.length > VERLAUF_MAX ? `<button class="knopf" id="mehr" style="width:100%;margin-top:10px">Méi al weisen</button>` : ""}`;
   box.querySelectorAll("[data-storno]").forEach(b => b.onclick = () => {
     const e = Z.nachId.get(b.dataset.storno);

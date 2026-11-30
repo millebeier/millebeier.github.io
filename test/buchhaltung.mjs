@@ -210,6 +210,13 @@ await p.evaluate(() => render()); await warte(100);
 ist("Suche bleibt beim Neuaufbau stehen", [await p.inputValue("#vlSuche"), await p.evaluate(() => document.activeElement && document.activeElement.id)], ["hoffmann", "vlSuche"]);
 await p.fill("#vlSuche", "gibtsnet"); await warte(200);
 ist("Verlauf-Suche: nichts", await p.locator("#vlListe").innerText(), t => t.includes("Näischt fonnt"));
+await p.fill("#vlSuche", ""); await warte(200);
+/* Namensreihe und Tage im Verlauf (vom Nutzer, 30.11.2026, Fassung d) */
+ist("Verlauf: Tag „Haut“ als Überschrift, Uhrzeit ohne Datum", [await p.locator("#vlListe .vltag").first().innerText(), await p.locator("#vlListe .log small").first().innerText()], ([t, s]) => /haut/i.test(t) && /^\d\d:\d\d · /.test(s));
+await p.evaluate(() => { AUSGANG.push({ id: "alt-vl", zeit: Date.parse("2026-11-03T10:00:00Z"), durch: "Jeff", art: "bewegung", sorte: "NEIPA", n: 1, von: "Lager", an: "Jeff" }); neuRechnen(); renderVerlauf(); });
+await p.click('#vlWer [data-vwer="Jeff"]'); await warte(200);
+ist("Verlauf Jeff: nur seine, alter Tag mit Wochentag", await p.locator("#vlListe").innerText(), t => /Dë 3\.11\./i.test(t) && !t.includes("· Laurent") && t.includes("· Jeff"));
+await p.click('#vlWer [data-vwer=""]'); await warte(200);
 // Drénkgeld über den Deelbetrag in Ausstoend (vom Nutzer, 29.11.2026): 12 € offen, 15 € bezahlt
 await p.evaluate(() => { eintragen([{ art: "bewegung", sorte: "NEIPA", n: 4, von: "Lager", an: "Laurent" }, { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Tipper", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 }]); O_WER = ""; TAB = "offen"; render(); });
 await warte(300);
