@@ -66,6 +66,7 @@ ist("bestätigt: trotzdem geplant", await p.evaluate(() => Z.livraisons.length),
 // Liefern und mit Zahlungsart bezahlen; Abbrechen zahlt nicht
 await p.evaluate(() => { TAB = "livraisons"; render(); });
 await p.locator("[data-geliwwert]").first().click(); await warte(200);
+await p.click('[data-lstat="fertig"]'); await warte(200);
 await p.click("[data-lbezuelt]"); await p.click("#zahlZu"); await warte(200);
 ist("Abbrechen: nichts bezahlt", await p.evaluate(() => Z.kasse), 0);
 await warte(900);

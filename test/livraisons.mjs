@@ -34,12 +34,14 @@ await p.fill("#lBetrag", "90");
 ist("Haken Rechnung standardmäßig aus (vom Nutzer, 20.11.)", await p.isChecked("#lRechnung"), false);
 await p.check("#lRechnung");
 await p.click("#lOk"); await warte(200);
-ist("geplant angezeigt", await p.locator("#lListe").innerText(), s => s.includes("Ferro Forum") && s.includes("5.12.2026") && s.includes("Geplangt (1)"));
+ist("geplant angezeigt", await p.locator("#lListe").innerText(), s => s.includes("Ferro Forum") && s.includes("5.12.2026") && s.includes("Ze liwweren (1)"));
 ist("Reiter zeigt 1 geplante", await p.locator('[data-tab="livraisons"]').innerText(), s => s.includes("1"));
 ist("Lager noch voll", await p.evaluate(() => hat(Z, "Lager", "NEIPA")), 100);
 
 ist("roter Knopf heißt „🚚 Ze liwweren“ (vom Nutzer, Fassung 26.11. b)", await p.locator("[data-geliwwert]").first().innerText(), "🚚 Ze liwweren");
 await p.click("[data-geliwwert]"); await warte(200);
+ist("geliefert: weg aus Ze liwweren", await p.locator("#lListe").innerText(), t => t.includes("Ze liwweren (0)") && !t.includes("Ferro Forum"));
+await p.click('[data-lstat="fertig"]'); await warte(200);
 ist("danach: ✓ geliwwert", await p.locator("#lListe").innerText(), t => t.includes("✓ geliwwert"));
 ist("geliwwert: aus dem Lager", await p.evaluate(() => [hat(Z, "Lager", "NEIPA"), hat(Z, "Lager", "Brown Porter")]), [76, 38]);
 ist("geliwwert: Rechnung offen, Betrag offen", await p.locator("#lListe").innerText(), s => s.includes("Rechnung nach ze maachen") && s.includes("90 € op"));
@@ -93,10 +95,14 @@ ist("gelieferte Bestellung ohne Änneren", await p.evaluate(() => { const L = Z.
 await p.evaluate(() => eintragen([{ art: "livraison", kunde: "Rock Solid", kontakt: "Jeff", aus: "Lager", datum: "2026-12-30", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18, rechnung: false }]));
 await warte(300);
 const kunden = async () => (await p.locator("#lListe").innerText());
-ist("All: alle Bestellungen", await kunden(), t => t.includes("Rock Solid") && t.includes("BEST") && t.includes("Ferro Forum"));
-await p.click('[data-lmeine="1"]');
-ist("Just meng (Marc): ohne Jeffs Bestellung", await kunden(), t => !t.includes("Rock Solid") && t.includes("BEST") && t.includes("Ferro Forum"));
-await p.click('[data-lmeine="0"]');
+await p.click('[data-lstat="zu"]'); await warte(200);
+ist("All: alle geplanten", await kunden(), t => t.includes("Rock Solid") && t.includes("BEST") && !t.includes("Ferro Forum"));
+ist("Namensreihe: All, ich (Marc) zuerst, dann die anderen", await p.locator("#lWer button").allInnerTexts(), t => t[0] === "All" && t[1] === "Marc" && t.length === 5);
+await p.click('[data-lwer="Marc"]');
+ist("Marc: ohne Jeffs Bestellung", await kunden(), t => !t.includes("Rock Solid") && t.includes("BEST"));
+await p.click('[data-lwer="Jeff"]');
+ist("Jeff: nur seine", await kunden(), t => t.includes("Rock Solid") && !t.includes("BEST"));
+await p.click('[data-lwer=""]');
 // Suchfeld unter All / Just meng (vom Nutzer, Fassung 25.11. b)
 { const namen = () => p.evaluate(() => [...document.querySelectorAll("#lListe .liv b")].map(b => b.textContent));
   const alle = await namen();
@@ -226,6 +232,58 @@ if (XLSX_JS && existsSync(XLSX_JS)) {
   ist("Hinweis zeigt Drénkgeld der angekündigten Überweisung", await p3.locator(".liv", { hasText: "Iwwerweiser" }).locator(".wartb").innerText(), t => t.includes("20 €") && t.includes("dovun 4 € Drénkgeld"));
   ist("Ausstoend-Zahl zählt angekündigte Überweisung einer geplanten Bestellung nicht", await p3.evaluate(() => [Z.wartend.length, (document.querySelector('#nav [data-tab="offen"] .badge') || {}).textContent || ""]), [1, ""]);
   await p3.close();
+}
+// Filter in Bestellungen (vom Nutzer, 30.11.2026): Geliwwert nach Monaten, ✅ / ❗, zuklappbar; Namensreihe auch in Ausstoend
+{ const p4 = await b.newPage({ viewport: { width: 390, height: 844 } });
+  p4.on("pageerror", e => seitenfehler.push(e.message)); p4.on("dialog", d => d.accept());
+  await p4.route(/workers\.dev/, r => r.abort()); await p4.route(/cdnjs\.cloudflare\.com/, r => r.abort());
+  await p4.goto(new URL("../index.html", import.meta.url).href);
+  await p4.evaluate(() => { localStorage.clear(); EIN = { code: "x", ich: "Jeff" }; window.OHNE_ALTIMPORT = true;
+    const jetzt = Date.now(), alt = Date.parse("2026-09-15T10:00:00Z"), d = 24 * 3600e3;
+    const E = (id, zeit, x) => ({ id, zeit, durch: "Jeff", ...x });
+    AUSGANG.push(E("ab", alt - d, { art: "abfuellung", sorte: "NEIPA", n: 200 }),
+      E("l1", alt, { art: "livraison", kunde: "Sept Bezahlt", kontakt: "Jeff", aus: "Lager", datum: "2026-09-15", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18, rechnung: false }),
+      E("v1", alt + 1, { art: "verkauf", liv: "l1", aus: "Lager", verkaeufer: "Jeff", kaeufer: "Sept Bezahlt", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18 }),
+      E("z1", alt + 2, { art: "zahlung", ref: "v1", betrag: 18, wie: "sumup" }),
+      E("l2", alt + 3, { art: "livraison", kunde: "Sept Offen", kontakt: "Marc", aus: "Lager", datum: "2026-09-20", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12, rechnung: false }),
+      E("v2", alt + 4, { art: "verkauf", liv: "l2", aus: "Lager", verkaeufer: "Marc", kaeufer: "Sept Offen", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 }),
+      E("l3", jetzt - 5000, { art: "livraison", kunde: "Haut Geliwwert", kontakt: "Jeff", aus: "Lager", datum: heuteLux(), posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6, rechnung: false }),
+      E("v3", jetzt - 4000, { art: "verkauf", liv: "l3", aus: "Lager", verkaeufer: "Jeff", kaeufer: "Haut Geliwwert", posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6 }),
+      E("z3", jetzt - 3000, { art: "zahlung", ref: "v3", betrag: 6, wie: "bar" }),
+      E("l4", jetzt - 2000, { art: "livraison", kunde: "Nach Geplangt", kontakt: "Marc", aus: "Lager", datum: plusTage(heuteLux(), 3), posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6, rechnung: false }));
+    neuRechnen(); TAB = "livraisons"; render(); });
+  await warte(200);
+  const lt = () => p4.locator("#lListe").innerText();
+  ist("Status-Knöpfe mit Zahlen, Vorgabe Ze liwweren", [await p4.locator("#lStat button").allInnerTexts(), await lt()], ([k, t]) => k[0] === "🚚 Ze liwweren (1)" && k[1] === "✓ Geliwwert (3)" && t.includes("Nach Geplangt") && !t.includes("Sept"));
+  await p4.click('[data-lstat="fertig"]'); await warte(200);
+  const mon = () => p4.evaluate(() => [...document.querySelectorAll("#lListe .lmon")].map(m => m.innerText.replace(/\s+/g, " ").trim()));
+  ist("Monate: aktueller ✅ offen, September ❗ mit 1 op zu", await mon(), m => m.length === 2 && m[0].startsWith("✅") && m[0].includes("▲") && m[1].startsWith("❗") && m[1].includes("September 2026") && m[1].includes("2 Bestellungen") && m[1].includes("30 €") && m[1].includes("1 op") && m[1].includes("▼"));
+  ist("zugeklappter Monat zeigt keine Bestellungen", await lt(), t => t.includes("Haut Geliwwert") && !t.includes("Sept Offen"));
+  await p4.click('[data-lmon="2026-09"]'); await warte(200);
+  ist("aufgeklappt: offene zuerst", await p4.evaluate(() => [...document.querySelectorAll("#lListe .liv b")].map(b => b.textContent)), ["Haut Geliwwert", "Sept Offen", "Sept Bezahlt"]);
+  await p4.click('[data-lmon="2026-09"]'); await warte(200);
+  ist("wieder zu", await lt(), t => !t.includes("Sept Offen"));
+  await p4.fill("#lSuche", "sept"); await warte(200);
+  ist("Suche: beide Bereiche, Monate mit Treffern offen", await lt(), t => t.includes("Ze liwweren (0)") && t.includes("Sept Offen") && t.includes("Sept Bezahlt") && t.includes("2 fonnt"));
+  await p4.fill("#lSuche", ""); await warte(200);
+  await p4.click('[data-lwer="Marc"]'); await warte(200);
+  ist("Marc + Geliwwert: nur September mit seiner offenen", await mon(), m => m.length === 1 && m[0].includes("1 Bestellung ·") && m[0].includes("1 op"));
+  await p4.click('[data-lwer=""]'); await warte(200);
+  // Sprung zu einer gelieferten Bestellung: Geliwwert und Monat auf
+  await p4.evaluate(() => { L_STATUS = "zu"; L_MON = {}; aufGehe("liv:l2"); }); await warte(200);
+  ist("Sprung: Geliwwert, September offen", [await p4.evaluate(() => L_STATUS), await lt()], ([s, t]) => s === "fertig" && t.includes("Sept Offen"));
+  // nach 5 min weg: Monate und Status zurück
+  await p4.evaluate(() => { ZU_WEG.livraisons = Date.now() - 6 * 60e3; zuklappenPruefen("livraisons"); render(); }); await warte(100);
+  ist("nach 5 min: zurück auf Ze liwweren", await p4.evaluate(() => [L_STATUS, Object.keys(L_MON).length]), ["zu", 0]);
+  // Ausstoend: Namensreihe statt All / Just meng
+  await p4.click('#nav [data-tab="offen"]'); await warte(200);
+  ist("Ausstoend: Namensreihe All, Jeff (ich) zuerst", await p4.locator("#t-offen .seg.wer button").allInnerTexts(), t => t[0] === "All" && t[1] === "Jeff" && t.length === 5);
+  ist("Ausstoend All: Marcs Käufer da", await p4.locator("#t-offen").innerText(), t => t.includes("Sept Offen"));
+  await p4.click('#t-offen [data-ower="Jeff"]'); await warte(200);
+  ist("Ausstoend Jeff: Marcs Käufer weg", await p4.locator("#t-offen").innerText(), t => !t.includes("Sept Offen") && t.includes("Alles bezuelt"));
+  await p4.click('#t-offen [data-ower="Marc"]'); await warte(200);
+  ist("Ausstoend Marc: sein Käufer", await p4.locator("#t-offen").innerText(), t => t.includes("Sept Offen"));
+  await p4.close();
 }
 ist("Reiter heißt Bestellungen", await p.evaluate(() => document.querySelector('[data-tab="livraisons"]').textContent.includes("Bestellungen")), true);
 ist("keine Seitenfehler", seitenfehler, []);

@@ -51,6 +51,10 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px so
 .zahnrad .badge{position:absolute;top:-4px;right:-6px;background:var(--akzent);color:#fff;border-radius:9px;font-size:11px;padding:1px 5px;font-weight:700;border:1px solid #000;line-height:1.3}
 /* Kalender */
 .tmonat{color:var(--akzent2);font-weight:700;font-size:15px;margin:14px 0 2px}
+.seg.wer{display:flex;gap:5px;margin:0}.seg.wer button{flex:1 1 0;min-width:0;padding:10px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.seg.wer button.all{flex:.75 1 0}
+.lmon{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 2px;color:var(--text);font:inherit}
+.lmon.rot{border-color:#7a1c1c;background:#241212}.lmon .s{font-size:18px}.lmon .t{flex:1;min-width:0}.lmon .t b{font-size:15px}.lmon .t small{display:block;color:var(--muted);font-size:13px;margin-top:1px}
+.lmon .op{color:var(--rot);font-weight:700}.lmon .pf{color:var(--akzent);font-size:15px;font-weight:900}
 .tmonat:first-of-type{margin-top:4px}
 .ter{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .tmonat + .ter{border-top:0}
@@ -439,7 +443,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "30.11.2026 b";
+const FASSUNG = "30.11.2026 c";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -1578,6 +1582,7 @@ const ZUKLAPPEN = {
   bestand: () => { ARCHIV_AUF = false; if (BFORM) { BFORM.absicht = null; BFORM.meld = ""; } },
   uebersicht: () => { ARCHIV_UEB = false; OFFEN_SORTE = ""; },
   haut: () => { H_HUELEN = null; H_MELD = ""; H_KAL_AUF.clear(); H_VERK = false; },
+  livraisons: () => { L_MON = {}; L_STATUS = "zu"; },
   kalender: () => { KAL_AUF.clear(); KAL_FILTER.clear(); KAL_MELD = ""; A_MELD = ""; A_INLINE = null; AUF_SICHT = "op"; },
 };
 const ZU_WEG = {};
@@ -1743,8 +1748,8 @@ function renderHaut() {
       H_HUELEN = H_HUELEN ? null : { absicht: null, sorte: "", n: "" };
       renderHaut(); return;
     }
-    if (z === "offen") NUR_MEINE = false; /* „Alles ›“ bei Nach op bei dir → All (vom Nutzer, Fassung i) */
-    if (z === "livraisons") L_NUR_MEINE = true;
+    if (z === "offen") O_WER = ""; /* „Alles ›“ bei Nach op bei dir → All (vom Nutzer, Fassung i) */
+    if (z === "livraisons") { L_WER = EIN.ich; L_STATUS = "zu"; }
     if (z === "kalender" || z === "aufgaben") { KALFORM = null; KAL_MELD = ""; A_MELD = ""; A_INLINE = null; KAL_BEREICH = z; if (z === "aufgaben") AUF_SICHT = "op"; /* „Alles ›“ = alle offenen (vom Nutzer, Fassung g; vorher Just meng) */ TAB = "kalender"; render(); window.scrollTo(0, 0); return; }
     else { EIN.tab = z; merke(SP, EIN); }
     if (z === "verkaufen" && FORM) FORM.meldung = null;
@@ -2130,6 +2135,9 @@ const heuteLux = () => new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
 const plusTage = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const KAL_MON = ["JAN", "FEB", "MÄE", "ABR", "MEE", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"];
 const WOCHENTAG = ["So", "Mé", "Dë", "Më", "Do", "Fr", "Sa"];
+/* Namensreihe All · ich · die anderen (vom Nutzer, 30.11.2026) — Bestellungen und Ausstoend */
+const werListe = () => ["", ...(Z.cfg.leute.includes(EIN.ich) ? [EIN.ich] : []), ...Z.cfg.leute.filter(p => p !== EIN.ich)];
+const werReihe = (attr, wahl) => `<div class="seg wer">${werListe().map(p => `<button data-${attr}="${esc(p)}" class="${p ? "" : "all"} ${p === wahl ? "an" : ""}">${p ? esc(p) : "All"}</button>`).join("")}</div>`;
 const MONATE = ["Januar", "Februar", "Mäerz", "Abrëll", "Mee", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 async function kalenderSchluessel(code) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("millebeier-kalender:" + String(code).trim()));
@@ -2389,7 +2397,7 @@ function aufGehe(z) {
     render(); const el = document.querySelector(`#t-kalender [data-ter="${CSS.escape(id)}"]`); if (el) el.scrollIntoView({ block: "center" }); return;
   }
   TAB = typ === "liv" ? "livraisons" : typ; EIN.tab = TAB; merke(SP, EIN);
-  if (typ === "liv") { L_NUR_MEINE = false; L_Q = ""; }
+  if (typ === "liv") { L_WER = ""; L_Q = ""; const L = Z.livraisons.find(x => x.lid === id); if (L) { L_STATUS = L.verkauf ? "fertig" : "zu"; if (L.verkauf) L_MON[tagVon(L.verkauf.zeit).slice(0, 7)] = true; } }
   render(); window.scrollTo(0, 0);
   if (typ === "liv") { const el = document.querySelector(`[data-lid="${CSS.escape(id)}"]`); if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("leucht"); setTimeout(() => el.classList.remove("leucht"), 2000); } }
 }
@@ -2491,7 +2499,9 @@ function renderAufgaben(box) {
 }
 
 /* ---------- Livraisons ---------- */
-let LFORM = null, L_NEU = false, L_NUR_MEINE = false, L_MELD_AUF = "", L_Q = "";
+let LFORM = null, L_NEU = false, L_MELD_AUF = "", L_Q = "";
+/* Filter in Bestellungen (vom Nutzer, 30.11.2026, Bild gezeigt): Name („" = All), Status zu|fertig, Monate unter Geliwwert zuklappbar */
+let L_WER = "", L_STATUS = "zu", L_MON = {};
 function leereLivraison() {
   const morgen = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE", { timeZone: TZ });
   // „Huelen aus“: Vorgabe ist, wer einträgt (vom Nutzer, Fassung x); ändern nur über den Knopf „Änneren“
@@ -2505,30 +2515,33 @@ function renderLivraisons() {
   renderLForm();
 }
 /* Kopf der Liste: All / Just meng und Suchfeld — wird nicht neu gebaut, damit beim Tippen die Tastatur offen bleibt */
-function lKopf() {
+function lKopf(nZu, nFertig) {
   const k = $("#lKopf");
   if (!$("#lSuche")) {
-    k.innerHTML = `<div class="card" style="padding:10px 14px"><div class="seg" style="margin:0"><button data-lmeine="0">All</button><button data-lmeine="1">Just meng</button></div>
+    k.innerHTML = `<div class="card" style="padding:10px 14px"><div id="lWer"></div><div id="lStat" class="seg" style="margin-top:8px"></div>
       <input id="lSuche" type="search" placeholder="🔍 Bestellung sichen (Numm, Béier, Datum …)" autocomplete="off" style="margin-top:10px"></div>`;
-    k.querySelectorAll("[data-lmeine]").forEach(b => b.onclick = () => { L_NUR_MEINE = b.dataset.lmeine === "1"; renderLListe(); });
     $("#lSuche").oninput = e => { L_Q = e.target.value; renderLListe(); };
   }
   if ($("#lSuche").value !== L_Q && document.activeElement !== $("#lSuche")) $("#lSuche").value = L_Q;
-  k.querySelectorAll("[data-lmeine]").forEach(b => b.classList.toggle("an", (b.dataset.lmeine === "1") === L_NUR_MEINE));
+  if (L_WER && !Z.cfg.leute.includes(L_WER)) L_WER = "";
+  $("#lWer").innerHTML = werReihe("lwer", L_WER);
+  $("#lStat").innerHTML = `<button data-lstat="zu" class="${L_STATUS === "zu" ? "an" : ""}">🚚 Ze liwweren (${nZu})</button><button data-lstat="fertig" class="${L_STATUS === "fertig" ? "an" : ""}">✓ Geliwwert (${nFertig})</button>`;
+  k.querySelectorAll("[data-lwer]").forEach(b => b.onclick = () => { L_WER = b.dataset.lwer; renderLListe(); });
+  k.querySelectorAll("[data-lstat]").forEach(b => b.onclick = () => { L_STATUS = b.dataset.lstat; renderLListe(); });
 }
 function renderLListe() {
   const box = $("#lListe");
   if (tipptIn(box)) return; // „+ Aufgab“-Formular: nicht neu bauen, während getippt wird
   const heute = new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
   // All / Just meng wie bei Ausstoend (vom Nutzer, Fassung y): „meng“ = ich bin Kontakt oder es kommt aus meinem Bestand
-  const meine = L => !L_NUR_MEINE || L.kontakt === EIN.ich || L.aus === EIN.ich;
+  const meine = L => !L_WER || L.kontakt === L_WER || L.aus === L_WER;
   /* Suchfeld unter All / Just meng (vom Nutzer, Fassung 25.11. b): alle Wörter müssen vorkommen — Client, Kontakt, Biere, Datum, Betrag, Notiz */
-  lKopf();
   const woerter = L_Q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const passt = L => !woerter.length || (t => woerter.every(w => t.includes(w)))([L.kunde, L.kontakt, L.aus, postenText(L.posten), L.datum, datumKurz(L.datum),
+  const passt = L => !woerter.length || (t => woerter.every(w => t.includes(w)))([L.kunde, L.kontakt, L.aus, postenText(L.posten), L.datum, datumKurz(L.datum), L.verkauf ? datumKurz(tagVon(L.verkauf.zeit)) : "",
     euro(L.betrag), L.anlass || "", L.notiz || ""].join(" ").toLowerCase());
   const geplant = Z.livraisons.filter(L => !L.verkauf && meine(L) && passt(L));
-  const fertig = Z.livraisons.filter(L => L.verkauf && meine(L) && passt(L)).reverse();
+  const fertig = Z.livraisons.filter(L => L.verkauf && meine(L) && passt(L)).sort((a, b) => b.verkauf.zeit - a.verkauf.zeit);
+  lKopf(geplant.length, fertig.length);
   const karte = L => {
     const v = L.verkauf;
     const status = v ? `<span class="chip ok">✓ geliwwert</span>
@@ -2541,7 +2554,7 @@ function renderLListe() {
       : `${v.rechnungWunsch && !v.rechnungGemacht ? `<button class="knopf akt" data-rech="${esc(v.id)}">🧾 Rechnung maachen</button>` : rechNachKnopf(v)}
          ${offenRest(v) > 0 ? `<button class="knopf akt" data-lbezuelt="${esc(v.id)}">${euro(offenRest(v))} bezuelt ✓</button>` : ""}`;
     return `<div class="liv" data-lid="${esc(L.lid)}"><div class="kopfz"><b>${esc(L.kunde)}</b><span>${euro(L.betrag)}</span></div>
-      <div class="wann ${!v && L.datum <= heute ? "faellig" : ""}">${!v && L.datum < heute ? "⚠️ " : ""}${esc(datumKurz(L.datum))} · ${esc(postenText(L.posten))} · ${esc(L.kontakt)}${L.aus !== L.kontakt ? ` (${esc(L.aus === LAGER ? "vum Lager" : "vum " + L.aus)})` : ""}</div>
+      <div class="wann ${!v && L.datum <= heute ? "faellig" : ""}">${!v && L.datum < heute ? "⚠️ " : ""}${esc(datumKurz(v ? tagVon(v.zeit) : L.datum))} · ${esc(postenText(L.posten))} · ${esc(L.kontakt)}${L.aus !== L.kontakt ? ` (${esc(L.aus === LAGER ? "vum Lager" : "vum " + L.aus)})` : ""}</div>
       ${!v ? (L.vorbezahlt >= L.betrag && L.vorbezahlt > 0 ? `<span class="chip ok">✓ ${euro(L.vorbezahlt + L.vorTip)} bezuelt${L.vorWie.length ? " · " + esc(L.vorWie.map(w => ZAHLARTEN[w]).join(", ")) : ""}${L.vorTip ? ` (dovun ${euro(L.vorTip)} Drénkgeld)` : ""}</span>`
         : L.vorbezahlt > 0 && runde(L.betrag - L.vorbezahlt - wartSumme(L.vorWart)) <= 0 ? `<span class="chip ok">✓ ${euro(L.vorbezahlt)} Acompte, Rescht als Iwwerweisung ugekënnegt</span>`
         : L.vorbezahlt > 0 ? `<button class="chip warn lvor" data-lvor="${esc(L.lid)}">${euro(L.vorbezahlt)} Acompte${L.vorWie.length ? " · " + esc(L.vorWie.map(w => ZAHLARTEN[w]).join(", ")) : ""} — ${euro(runde(L.betrag - L.vorbezahlt - wartSumme(L.vorWart)))} op ›</button>`
@@ -2553,11 +2566,25 @@ function renderLListe() {
       ${status}<div class="knopfe ${!v ? "einz" : ""}">${knoepfe}</div>
       ${!v && A_INLINE && A_INLINE.wo === "liv:" + L.lid ? aufFormHtml(A_INLINE.F, `Nei Aufgab fir d'Bestellung ${L.kunde}`) : ""}</div>`;
   };
+  /* Geliwwert nach Monaten (Tag der Lieferung, wie auf der Rechnung), ❗ = mindestens eine nicht bezahlt / Überweisung nicht ukomm / gewünschte Rechnung fehlt */
+  const lOffen = L => L.verkauf.offen > 0 || rechFehlt(L.verkauf);
+  const monate = [];
+  for (const L of fertig) { const m = tagVon(L.verkauf.zeit).slice(0, 7); /* Monat der Lieferung */ let g = monate.find(x => x.m === m); if (!g) monate.push(g = { m, l: [] }); g.l.push(L); }
+  const monatAuf = m => woerter.length ? true : m in L_MON ? L_MON[m] : m === heute.slice(0, 7);
+  const monHtml = g => {
+    const op = g.l.filter(lOffen), auf = monatAuf(g.m);
+    const name = /^\d{4}-\d{2}$/.test(g.m) ? `${MONATE[+g.m.slice(5, 7) - 1]} ${g.m.slice(0, 4)}` : "ouni Datum";
+    return `<button class="lmon ${op.length ? "rot" : ""}" data-lmon="${esc(g.m)}"><span class="s">${op.length ? "❗" : "✅"}</span><span class="t"><b>${name}</b><small>${g.l.length} Bestellung${g.l.length === 1 ? "" : "en"} · ${euro(g.l.reduce((a, L) => a + L.betrag, 0))}${op.length ? ` · <span class="op">${op.length} op</span>` : ""}</small></span><span class="pf">${auf ? "▲" : "▼"}</span></button>
+      ${auf ? [...op, ...g.l.filter(L => !lOffen(L))].map(karte).join("") : ""}`;
+  };
+  const zuHtml = `<div class="card"><h2>Ze liwweren (${geplant.length})</h2>${L_MELD_AUF ? `<div class="meldung ok">${esc(L_MELD_AUF)}</div>` : ""}
+      ${geplant.length ? geplant.map(karte).join("") : `<div class="leer">${woerter.length ? "Näischt fonnt." : "Keng Bestellung geplangt."}</div>`}</div>`;
+  const fertigHtml = `<div class="card"><h2>Geliwwert (${fertig.length})</h2>
+      ${fertig.length ? monate.map(monHtml).join("") : `<div class="leer">${woerter.length ? "Näischt fonnt." : "Nach keng."}</div>`}</div>`;
+  /* Wer sucht, sucht in beiden (vom Nutzer: nichts soll versteckt bleiben) */
   box.innerHTML = `${woerter.length ? `<div class="muted" style="margin:6px 4px 0;font-size:14px">${geplant.length + fertig.length} fonnt</div>` : ""}
-    <div class="card"><h2>Geplangt (${geplant.length})</h2>${L_MELD_AUF ? `<div class="meldung ok">${esc(L_MELD_AUF)}</div>` : ""}
-      ${geplant.length ? geplant.map(karte).join("") : `<div class="leer">${woerter.length ? "Näischt fonnt." : "Keng Bestellung geplangt."}</div>`}</div>
-    <div class="card"><h2>Geliwwert</h2>
-      ${fertig.length ? fertig.slice(0, 40).map(karte).join("") : `<div class="leer">Nach keng.</div>`}</div>`;
+    ${woerter.length ? zuHtml + fertigHtml : L_STATUS === "fertig" ? fertigHtml : zuHtml}`;
+  box.querySelectorAll("[data-lmon]").forEach(b => b.onclick = () => { const m = b.dataset.lmon; L_MON[m] = !monatAuf(m); renderLListe(); });
   // Geplante Bestellung korrigieren (vom Nutzer, Fassung z): Formular mit allen Angaben; Späicheren = alte löschen + neue
   box.querySelectorAll("[data-led]").forEach(b => b.onclick = () => {
     const L = Z.livraisons.find(x => x.id === b.dataset.led); if (!L || L.verkauf) return;
@@ -2676,6 +2703,7 @@ function renderLForm(egal) {
     if (F.ersetzt && (!alt || alt.verkauf)) return meld("Dës Bestellung ass schonn geliwwert oder geläscht — net méi z'änneren.");
     const neu = eintragen([...KE.eintraege, ...(F.ersetzt ? [{ art: "storno", ref: F.ersetzt }] : []), e]);
     if (!neu.length) return;
+    L_STATUS = "zu"; /* die neue/geänderte Bestellung steht unter Ze liwweren */
     L_NEU = false; LFORM = { meldung: `✓ ${F.ersetzt ? "Geännert" : "Geplangt"}: ${e.kunde}, ${datumKurz(e.datum)}, ${postenText(posten)}` };
     renderLForm(); window.scrollTo(0, 0);
   };
@@ -3205,24 +3233,24 @@ function wartBinden(root) {
 }
 
 /* ---------- Offen ---------- */
-let NUR_MEINE = false;
+let O_WER = ""; /* Namensreihe in Ausstoend (vom Nutzer, 30.11.2026; vorher All / Just meng) */
 function renderOffen() {
   const box = $("#t-offen");
   if (tipptIn(box)) return;
   const liste = Z.kaeufer.map(K => {
-    const vs = K.verkaeufe.filter(v => v.offen > 0 && (!NUR_MEINE || v.verkaeufer === EIN.ich));
+    const vs = K.verkaeufe.filter(v => v.offen > 0 && (!O_WER || v.verkaeufer === O_WER));
     const bez = vs.filter(v => offenRest(v) > 0); /* nur was nicht schon als Überweisung angekündigt ist */
     return { ...K, sicht: vs, sichtOffen: runde(vs.reduce((a, v) => a + v.offen, 0)), bez, bezOffen: runde(bez.reduce((a, v) => a + offenRest(v), 0)) };
   }).filter(K => K.sicht.length);
   // Rechnungen nach ze maachen (vom Nutzer, 20.11.2026): eigener Bereich oben, auch schon bezahlte Verkäufe
-  const fehlt = Z.verkaeufe.filter(v => rechFehlt(v) && (!NUR_MEINE || v.verkaeufer === EIN.ich)).sort(ordnung);
+  const fehlt = Z.verkaeufe.filter(v => rechFehlt(v) && (!O_WER || v.verkaeufer === O_WER)).sort(ordnung);
   box.innerHTML = `${fehlt.length ? `<div class="card" id="oRech"><h2>🧾 Rechnung nach ze maachen (${fehlt.length})</h2>
     ${fehlt.map(v => `<div class="rechz"><span><b>${esc(v.kaeufer)}</b> · ${euro(v.betrag)}<small>${v.livraison ? `🚚 geliwwert ${esc(datumText(v.zeit))}` : `verkaaft ${esc(datumText(v.zeit))}`} · ${esc(beim(v.verkaeufer))} · ${v.offen <= 0 ? "✓ bezuelt" : v.bezahlt > 0 ? euro(v.offen) + " op" : "nach net bezuelt"}</small></span>
       <button class="knopf akt" data-rech="${esc(v.id)}">🧾 Maachen</button></div>`).join("")}</div>` : ""}
   <div class="card">
     <div class="kopfz" style="display:flex;justify-content:space-between;align-items:center">
       <h2 style="margin:0">Nach net bezuelt</h2><b style="color:var(--gelb);font-size:20px">${euro(liste.reduce((a, K) => a + K.sichtOffen, 0))}</b></div>
-    <div class="seg"><button data-meine="0" class="${NUR_MEINE ? "" : "an"}">All</button><button data-meine="1" class="${NUR_MEINE ? "an" : ""}">Just meng</button></div>
+    <div style="margin-top:12px">${werReihe("ower", O_WER)}</div>
   </div>
   ${liste.length ? liste.map((K, i) => `<div class="card kunde">
     <div class="kopfz"><h2 style="margin:0">${esc(K.name)}</h2><span class="betrag">${euro(K.sichtOffen)}</span></div>
@@ -3233,7 +3261,7 @@ function renderOffen() {
       <button class="knopf" data-teil="${i}">Deelbetrag…</button>` : ""}
       <button class="knopf" data-erinnern="${i}">Erënneren 💬</button>
     </div>${K.bez.length > 1 ? `<div class="hinweis" style="margin-top:6px">Deelbetrag geet op deen eelsten Verkaf zuerst.</div>` : ""}</div>`).join("") : `<div class="card leer">Alles bezuelt. 🎉</div>`}`;
-  box.querySelectorAll("[data-meine]").forEach(b => b.onclick = () => { NUR_MEINE = b.dataset.meine === "1"; renderOffen(); });
+  box.querySelectorAll("[data-ower]").forEach(b => b.onclick = () => { O_WER = b.dataset.ower; renderOffen(); });
   rechKnoepfe(box);
   wartBinden(box);
   // Einzelner Verkauf eines Käufers mit mehreren offenen (vom Nutzer, 22.11., Fassung i: Betrag steht auf dem Knopf, rot)

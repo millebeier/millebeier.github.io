@@ -102,6 +102,15 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   **Suchfeld unter All / Just meng** (vom Nutzer, Fassung 25.11. b): `#lSuche` in `#lKopf` (wird nie neu gebaut, `lKopf()`), filtert Geplangt und
   Geliwwert (`L_Q`; alle Wörter müssen in Client, Kontakt, Huelen aus, Bieren, Datum, Betrag, Anlass oder Notiz vorkommen), „n fonnt“ / „Näischt fonnt“.
   Ein Sprung zu einer bestimmten Bestellung (`aufGehe`) leert die Suche.
+  **Filter und Monate** (vom Nutzer, 30.11.2026, Fassung c; zwei Entwürfe als Bild gezeigt): statt „All / Just meng“ eine **Namensreihe**
+  All · ich · die anderen (`werListe`/`werReihe`, aus `Z.cfg.leute`; Name = Kontakt oder „Huelen aus“, `L_WER`, "" = All) — **ebenso in Ausstoend**
+  (`O_WER`, Verkäufer; ersetzt `NUR_MEINE`). Zwei Status-Knöpfe mit Zahl **🚚 Ze liwweren (n) · ✓ Geliwwert (n)** (`L_STATUS` zu|fertig, Vorgabe zu,
+  eine Liste auf einmal statt Geplangt + Geliwwert untereinander). **Kein „Nach op“** bei den Bestellungen (vom Nutzer: wäre doppelt — Geliefertes
+  Offenes steht unter Ausstoend). Geliwwert **nach Monaten der Lieferung** (`tagVon(verkauf.zeit)`; gelieferte Karten zeigen den Liefertag),
+  Kopf antippbar (`.lmon`, `L_MON`): ✅ = alles erledigt, ❗ rot = mindestens eine offen (nicht/teilweise bezahlt, Überweisung nicht ukomm,
+  gewünschte Rechnung fehlt) mit „n op“; aufgeklappt offene zuerst. Beim Öffnen nur der aktuelle Monat offen, nach 5 min weg zurück (Status auch,
+  `ZUKLAPPEN.livraisons`). **Suche geht über beide Status** und öffnet alle Monate. Sprung zu einer Bestellung (`aufGehe("liv:…")`) wählt Status
+  und Monat selbst. Neue/geänderte Bestellung → Ze liwweren. Startseite „Bestellungen“ → mein Name + Ze liwweren. Das 40er-Limit ist weg.
   **Bestellung ändern** (vom Nutzer, Fassung z): nur geplante, Knopf „✎ Änneren“ → Formular vorbelegt (`LFORM.ersetzt`),
   scrollt den Formular-Anfang unter den festen Kopf (`lFormOben`; Fassung i beim Ändern, Fassung k auch bei „Nei Bestellung“),
   nach Späicheren/Ofbriechen ganz nach oben (Fassung l),
@@ -218,7 +227,7 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
 - **Startseite „Haut“** (vom Nutzer, 17.11.2026, Fassung a; Entwurf als Bild gezeigt): `TAB = "haut"` **immer beim Öffnen** (EIN.tab merkt
   nur noch den letzten Reiter für „Zréck“), Tipp aufs Logo (`#zurHaut`) führt hin; kein Reiter markiert. „Moien <Name>“ + Datum; drei
   große Knöpfe **Verkafen / Ausstoend / Bestellungen** (heißen wie die Reiter, vom Nutzer) = Abkürzungen, Ausstoend und Bestellungen
-  gleich auf „Just meng“ (`NUR_MEINE`, `L_NUR_MEINE`), Zahlen = meine Schuldner / meine geplanten Bestellungen. Karten (seit Fassung e in dieser Reihenfolge, vom Nutzer): „✅ Fir dech ze maachen“, „Déi nächst Deeg“, „Nach op bei dir“, ganz unten „Du hues zur Verfügung“ (bis Fassung d „Du hues fräi“, weiter oben)
+  gleich auf „Just meng“ (seit 30.11. c: eigener Name, `O_WER`, `L_WER`), Zahlen = meine Schuldner / meine geplanten Bestellungen. Karten (seit Fassung e in dieser Reihenfolge, vom Nutzer): „✅ Fir dech ze maachen“, „Déi nächst Deeg“, „Nach op bei dir“, ganz unten „Du hues zur Verfügung“ (bis Fassung d „Du hues fräi“, weiter oben)
   (meine Flaschen/Fässer frei + 🚚 reserviert), „Déi nächst Deeg“ (Termine + Bestellungen 7 Tage, max. 5, → Kalender), „Nach op bei
   dir“ (meine Käufer mit offenem Betrag, → Ausstoend). Nach dem Speichern bleibt man im Reiter (nicht zurück zur Startseite).
   **Fassung 17.11. b** (vom Nutzer, Entwurf als Bild gezeigt): **🏠 oben** (`#hautBtn`, neben Kalender und Zahnrad; das Logo fand

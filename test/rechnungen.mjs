@@ -76,6 +76,7 @@ await warte(100);
 await A.evaluate(() => { const L = Z.livraisons[0]; eintragen([{ art: "verkauf", verkaeufer: "Laurent", kaeufer: L.kunde, kid: L.kid, posten: L.posten, betrag: L.betrag, aus: L.aus, liv: L.id }]); });
 await warte(400);
 await A.click('[data-tab="livraisons"]'); await warte(200);
+await A.click('[data-lstat="fertig"]'); await warte(200);
 ist("Bestellungen: Knopf „🧾 Rechnung maachen“ an der gelieferten", await A.locator("#lListe [data-rech]").innerText(), "🧾 Rechnung maachen");
 await A.click("#lListe [data-rech]"); await warte(300);
 ist("Fenster: Adresse aus dem Client", await A.inputValue("#rAdr"), "FerroForum\nÀ l'attention de Max Muster\n1, rue de l'Exemple\nL-4335 Esch-sur-Alzette");
@@ -161,7 +162,7 @@ ist("Excel: Blatt Rechnungen", await A.evaluate(() => { const b = exportBlaetter
 // Geplante Bestellung mit Haken: „Rechnung nach net geschéckt“ neben „Nach net bezuelt“ (vom Nutzer, 20.11.)
 await A.evaluate(() => eintragen([{ art: "livraison", kunde: "BTS", kontakt: "Laurent", aus: "Lager", datum: "2026-12-26", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18, rechnung: true },
   { art: "livraison", kunde: "Ouni", kontakt: "Laurent", aus: "Lager", datum: "2026-12-27", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18 }]));
-await warte(300); await A.click('[data-tab="livraisons"]'); await warte(200);
+await warte(300); await A.click('[data-tab="livraisons"]'); await warte(200); await A.click('[data-lstat="zu"]'); await warte(200);
 ist("geplant mit Haken: Hinweis, ohne Haken keiner", await A.evaluate(() => [...document.querySelectorAll("#lListe .liv")].filter(x => !x.querySelector(".ok")).map(x => [x.querySelector("b").textContent, !!x.querySelector(".rgef")])),
   v => JSON.stringify(v.filter(x => ["BTS", "Ouni"].includes(x[0]))) === JSON.stringify([["BTS", true], ["Ouni", false]]));
 // Eigener Flaschenpreis (vom Nutzer, 20.11.): Preis antippen, 2,50 eintippen → Betrag rechnet, auf der Rechnung genau 2,50
@@ -200,7 +201,7 @@ await warte(900); await A.click(`[data-led="${lRS}"]`); await warte(300);
 ist("Bestellung ändern: eigener Preis wieder da", await A.locator(`[data-lpr="${iL}"]`).innerText(), t => t.startsWith("2,40 €"));
 await A.click("#lZu"); await warte(900);
 await A.evaluate(id => { const L = Z.livraisons.find(x => x.id === id); eintragen([{ art: "verkauf", verkaeufer: L.kontakt, kaeufer: L.kunde, posten: L.posten, betrag: L.betrag, aus: L.aus, liv: L.id }]); }, lRS);
-await warte(400);
+await warte(400); await A.click('[data-lstat="fertig"]'); await warte(200);
 ist("geliefert ohne Haken: „Rechnung nodréiglech“", await A.evaluate(id => { const L = Z.livraisons.find(x => x.id === id); const b = document.querySelector(`#lListe .knopf.klein[data-rech="${L.verkauf.id}"]`); return b && b.textContent; }, lRS), "🧾 Rechnung nodréiglech");
 // Client → Akeef: 🧾 / Nummer
 await A.click('#zahnrad'); await A.click('#t-einst [data-zb="kunden"]'); await warte(200);

@@ -195,6 +195,7 @@ const lkarte = () => p.locator(`#lListe .liv[data-lid="${lidV}"]`);
 ist("Geplant, ganz angekündigt: nur 🏦, kein „Nach net bezuelt ›“", [await lkarte().locator(".lvor.nb").count(), await lkarte().innerText()], v => v[0] === 0 && v[1].includes("nach ausstoend") && v[1].includes("Ukomm"));
 ist("Excel Bestellungen: Iwwerweisung ugekënnegt", await p.evaluate(() => exportBlaetter(Z, zeitText).find(b => b.name === "Bestellungen").zeilen.find(z => z[1] === "Vorab")[8]), "– (Iwwerweisung ugekënnegt)");
 await warte(900); await lkarte().locator("[data-geliwwert]").click(); await warte(500);
+await p.click('[data-lstat="fertig"]'); await warte(200);
 ist("Geliefert: 🏦 mit Ukomm auch an der gelieferten Karte", await lkarte().innerText(), t => t.includes("✓ geliwwert") && t.includes("nach ausstoend") && t.includes("Ukomm") && t.includes("Aanescht bezuelt"));
 ist("Excel Verkauf: Nee (Iwwerweisung ugekënnegt)", await p.evaluate(() => bezahltText(Z.verkaeufe.find(v => v.kaeufer === "Vorab"))), "Nee (Iwwerweisung ugekënnegt)");
 await p.click('#nav [data-tab="haut"]'); await warte(300);
@@ -210,7 +211,7 @@ ist("Suche bleibt beim Neuaufbau stehen", [await p.inputValue("#vlSuche"), await
 await p.fill("#vlSuche", "gibtsnet"); await warte(200);
 ist("Verlauf-Suche: nichts", await p.locator("#vlListe").innerText(), t => t.includes("Näischt fonnt"));
 // Drénkgeld über den Deelbetrag in Ausstoend (vom Nutzer, 29.11.2026): 12 € offen, 15 € bezahlt
-await p.evaluate(() => { eintragen([{ art: "bewegung", sorte: "NEIPA", n: 4, von: "Lager", an: "Laurent" }, { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Tipper", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 }]); NUR_MEINE = false; TAB = "offen"; render(); });
+await p.evaluate(() => { eintragen([{ art: "bewegung", sorte: "NEIPA", n: 4, von: "Lager", an: "Laurent" }, { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Tipper", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 }]); O_WER = ""; TAB = "offen"; render(); });
 await warte(300);
 const kasseVor = await p.evaluate(() => Z.kasse);
 PROMPT = "15"; await p.locator("#t-offen .kunde", { hasText: "Tipper" }).locator("[data-teil]").click(); await warte(300); PROMPT = null;

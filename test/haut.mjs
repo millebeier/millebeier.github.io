@@ -62,14 +62,14 @@ await p.click("#hZu");
 ist("Zoumaachen", await p.locator("#hHuelen .card").count(), 0);
 // „Alles ›“ bei Nach op bei dir → Ausstoend auf All; bei Du hues zur Verfügung → Stock
 await p.click('#hOp [data-hgeh="offen"]');
-ist("Nach op bei dir „Alles ›“ → Ausstoend All", await p.evaluate(() => [TAB, NUR_MEINE]), ["offen", false]);
+ist("Nach op bei dir „Alles ›“ → Ausstoend All", await p.evaluate(() => [TAB, O_WER]), ["offen", ""]);
 await p.click("#zurHaut"); await warte(100);
 await p.click('#hStock [data-hgeh="bestand"]');
 ist("Du hues zur Verfügung „Alles ›“ → Stock", await p.evaluate(() => TAB), "bestand");
 await p.click("#zurHaut"); await warte(100);
 ist("Logo führt zur Startseite", await p.evaluate(() => TAB), "haut");
 await p.click('.hgross [data-hgeh="livraisons"]');
-ist("Bestellungen auf Just meng", await p.evaluate(() => [TAB, L_NUR_MEINE]), ["livraisons", true]);
+ist("Bestellungen auf meinem Namen", await p.evaluate(() => [TAB, L_WER === EIN.ich, L_STATUS]), ["livraisons", true, "zu"]);
 ist("… zeigt nur meine", await p.locator("#lListe").innerText(), t => t.includes("Reimen David") && !t.includes("Fremd"));
 await p.click("#zurHaut"); await warte(900);
 await p.click('.hgross [data-hgeh="verkaufen"]'); await warte(200);
