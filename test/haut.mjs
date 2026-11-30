@@ -202,8 +202,10 @@ ist("Stock nach 6 min: wieder die vier Knöpfe", await p.evaluate(() => [documen
     const v = n => Z.verkaeufe.find(x => x.kaeufer === n).id;
     eintragen([{ art: "zahlung", ref: v("Colbach Philippe"), betrag: 60, wie: "wero", datum: d }, { art: "zahlung", ref: v("Scheuer Claude"), betrag: 12, wie: "bar", datum: d },
       { art: "zahlung", ref: v("Karte Kevin"), betrag: 6, wie: "sumup", datum: d }]); TAB = "haut"; render(); }, d);
+  await k.evaluate(() => { window.KONTO_AB_TEST = "2099-01-01"; });
   await daten("2026-11-20");
-  ist("Konto: Zahlungen vor dem Stichtag → keine Karte", await k.locator("#hKonto").count(), 0);
+  ist("Konto: vor dem Stichtag eingetragen → keine Karte", await k.locator("#hKonto").count(), 0);
+  await k.evaluate(() => { delete window.KONTO_AB_TEST; });
   await k.evaluate(() => { localStorage.setItem("millebeier_v1_probe", "[]"); SERVER = []; AUSGANG = []; merke(SP_PROBE, []); merke(SP_DATEN, []); merke(SP_AUSGANG, []); neuRechnen(); render(); });
   await daten("2026-12-05");
   ist("Konto-Karte: WERO und Bar, nicht SumUp, mit Summe", await k.locator("#hKonto").innerText(), t => t.includes("Bei dir, nach net op den Konto") && t.includes("WERO · Colbach Philippe") && t.includes("Bar · Scheuer Claude") && !t.includes("Karte Kevin") && t.includes("72 €"));

@@ -218,8 +218,8 @@ await p.click('#zahlWahl [data-wie="bar"]'); await warte(300);
 ist("Deelbetrag 15 bei 12 offen: 3 € Drénkgeld, nichts mehr offen, Kasse +15", await p.evaluate(k => { const v = Z.verkaeufe.find(x => x.kaeufer === "Tipper"); return [v.offen, v.tip, Z.kasse - k]; }, kasseVor), [0, 3, 15]);
 await p.evaluate(() => { TAB = "buch"; BUCH = null; render(); }); await warte(300);
 ist("Résumé: dovun Drénkgeld", await p.evaluate(() => (document.querySelector("#buTip") || {}).textContent), t => typeof t === "string" && t.includes("Drénkgeld"));
-// Op den Konto in der Buchhaltung (vom Nutzer, 30.11.2026)
-await p.evaluate(() => { eintragen([{ art: "bewegung", sorte: "NEIPA", n: 6, von: "Lager", an: "Laurent" }, { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Konto Karl", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18 },
+// Op den Konto in der Buchhaltung (vom Nutzer, 30.11.2026); Stichtag = jetzt, damit die Zahlungen weiter oben nicht mitzählen
+await p.evaluate(() => { window.KONTO_AB_TEST = new Date(Date.now() - 1).toISOString(); eintragen([{ art: "bewegung", sorte: "NEIPA", n: 6, von: "Lager", an: "Laurent" }, { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Konto Karl", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18 },
   { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Konto Klara", posten: [{ sorte: "NEIPA", n: 0 || 1 }], betrag: 3 }]);
   const v = n => Z.verkaeufe.find(x => x.kaeufer === n).id;
   eintragen([{ art: "zahlung", ref: v("Konto Karl"), betrag: 18, wie: "wero", datum: "2026-12-05" }, { art: "zahlung", ref: v("Konto Klara"), betrag: 3, wie: "bar", datum: "2026-12-06" }]);

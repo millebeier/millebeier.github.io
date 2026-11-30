@@ -362,8 +362,9 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   „dovun … Drénkgeld“, Résumé „dovun Drénkgeld“ unter Agaangen, auch PDF/Excel). Gilt auch für angekündigte Überweisungen (`wart` + `tip`): Hinweis „🏦 … · 60 € (dovun 6 € Drénkgeld)“, zählt erst nach „✓ Ukomm“; „Aanescht bezuelt“ übernimmt das tip (Fassung 29.11. c).
 - **Op den Konto** (vom Nutzer, 30.11.2026, Fassung a; Entwürfe als Bild gezeigt, mit den anderen abgesprochen): WERO landet auf privaten Konten
   (Millebéier hat keine Nummer für WERO), Bar bei dem, der kassiert; weitergegeben wird später per Überweisung auf den Millebéier-Konto.
-  Eingetragen wird weiter der **Zahltag des Clients** mit WERO/Bar. **Stichtag** `KONTO_AB` = 2026-12-01 (Zahltag davor = gilt als weitergegeben;
-  Tests setzen `window.KONTO_AB_TEST`). Das Geld ist bei dem, der die Zahlung **eingetragen** hat (`durch`; „Bei wiem ass d'Geld?“ bewusst nicht gefragt).
+  Eingetragen wird weiter der **Zahltag des Clients** mit WERO/Bar. **Stichtag** `KONTO_AB` = 2026-11-30 (Fassung 30.11. b, vom Nutzer: „ab jetzt“) — entscheidend ist,
+  wann die Zahlung **eingetragen** wurde (`zeit`, `kontoAbMs()` = 0 Uhr Luxemburg), nicht der Zahltag: vorher eingetragen = gilt als weitergegeben
+  (Anlass: Zahlung von gestern gelöscht und neu mit WERO eingetragen, erschien mit Zahltag-Regel nicht); Tests setzen `window.KONTO_AB_TEST`, auch zur Laufzeit. Das Geld ist bei dem, der die Zahlung **eingetragen** hat (`durch`; „Bei wiem ass d'Geld?“ bewusst nicht gefragt).
   `rechne`: `Z.kontoOffen` (wer, wem, betrag inkl. Drénkgeld, datum, posten), `Z.kontoAbgaben`, `Z.kontoStatus` (je Zahlung abgabe/vir/offen); SumUp
   und Iwwerweisung = direkt. Eintrag **`kontoabgabe`** (zahlungen[] = ids, betrag, datum? nur wenn nicht heute; durch = wer überwiesen hat), Löschen im
   Verlauf = wieder offen. **Startseite**: Karte „🏦 Bei dir, nach net op den Konto“ (nur meine, max. 5, Zesummen, `kontoKarte`) mit „🏦 Op den

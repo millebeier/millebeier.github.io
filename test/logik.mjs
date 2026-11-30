@@ -483,22 +483,25 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   ist("Verlauf", [L.beschreibe(zw, Y), L.beschreibe(b, Y)], ["🏦 Iwwerweisung ugekënnegt: 30 € · Hoffmann (beim Jeff)", "✓ Iwwerweisung ukomm: 30 € den 5.11.2026 · Hoffmann"]);
 }
 
-// Op den Konto (vom Nutzer, 30.11.2026): WERO/Bar ab Stichtag (1.12.2026) bei dem, der einträgt, bis zur Weitergabe
+// Op den Konto (vom Nutzer, 30.11.2026): WERO/Bar, ab dem Stichtag (30.11.2026) eingetragen, bei dem, der einträgt, bis zur Weitergabe
 {
   const basis = [E("abfuellung", { sorte: "NEIPA", n: 50 })];
   const v1 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Colbach", posten: [{ sorte: "NEIPA", n: 20 }], betrag: 60 });
   const v2 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Scheuer", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 });
   const v3 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Alt", posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6 });
   const v4 = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Karte", posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6 });
-  const z1 = { ...E("zahlung", { ref: v1.id, betrag: 60, wie: "wero", datum: "2026-12-05" }), durch: "Jeff" };
-  const z2 = { ...E("zahlung", { ref: v2.id, betrag: 12, wie: "bar", datum: "2026-12-06" }), durch: "Marc" };
-  const z3 = E("zahlung", { ref: v3.id, betrag: 6, wie: "wero", datum: "2026-11-20" });
+  const nach = Date.parse("2026-12-07T10:00:00Z");
+  const z1 = { ...E("zahlung", { ref: v1.id, betrag: 60, wie: "wero", datum: "2026-12-05" }), durch: "Jeff", zeit: nach };
+  const z2 = { ...E("zahlung", { ref: v2.id, betrag: 12, wie: "bar", datum: "2026-12-06" }), durch: "Marc", zeit: nach + 1000 };
+  const z3 = E("zahlung", { ref: v3.id, betrag: 6, wie: "wero", datum: "2026-12-06" }); /* vor dem Stichtag eingetragen (zeit 1970) → gilt als weitergegeben, auch mit späterem Zahltag */
+  const z5 = { ...E("zahlung", { ref: v3.id, betrag: 0.5, wie: "bar", datum: "2026-11-20" }), zeit: Date.parse("2026-11-30T08:00:00Z") }; /* heute eingetragen, alter Zahltag → offen */
   const z4 = E("zahlung", { ref: v4.id, betrag: 6, wie: "sumup", datum: "2026-12-05" });
+  ist("heute eingetragen mit altem Zahltag: offen", L.rechne([...basis, v3, z5]).kontoOffen.map(O => O.betrag), [0.5]);
   const ein = [...basis, v1, v2, v3, v4, z1, z2, z3, z4];
   let Y = L.rechne(ein);
   ist("offen: WERO bei Jeff, Bar bei Marc; vor dem Stichtag und SumUp nicht", Y.kontoOffen.map(O => [O.wem, O.wer, O.betrag]), [["Colbach", "Jeff", 60], ["Scheuer", "Marc", 12]]);
   ist("Spalte: offen / vor Stichtag / direkt", [L.kontoText(Y, z1), L.kontoText(Y, z3), L.kontoText(Y, z4)], ["nach beim Jeff", "virum Stichdag", "direkt"]);
-  const ab = { ...E("kontoabgabe", { zahlungen: [z1.id], betrag: 60, datum: "2026-12-10" }), durch: "Jeff" };
+  const ab = { ...E("kontoabgabe", { zahlungen: [z1.id], betrag: 60, datum: "2026-12-10" }), durch: "Jeff", zeit: nach + 5000 };
   ist("Weitergabe gültig, leer nicht", [L.gueltig(ab), L.gueltig({ ...ab, zahlungen: [] }), L.gueltig({ ...ab, betrag: 0 })], [true, false, false]);
   Y = L.rechne([...ein, ab]);
   ist("nach der Weitergabe: nur noch Marc offen, Spalte mit Datum und wer", [Y.kontoOffen.map(O => O.wer), L.kontoText(Y, z1), Y.kontoAbgaben.length], [["Marc"], "10.12.2026 vum Jeff", 1]);

@@ -439,7 +439,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "30.11.2026 a";
+const FASSUNG = "30.11.2026 b";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -717,7 +717,7 @@ function rechne(eintraege) {
   for (const k of kontoZ) {
     const datum = k.e.datum || tagVon(k.e.zeit), wem = (k.v && k.v.kaeufer) || (k.L && k.L.kunde) || "?";
     if (kontoStatus.has(k.e.id)) continue;
-    if (datum < KONTO_AB) { kontoStatus.set(k.e.id, { art: "vir" }); continue; }
+    if (k.e.zeit < kontoAbMs()) { kontoStatus.set(k.e.id, { art: "vir" }); continue; }
     const O = { e: k.e, wer: k.e.durch, betrag: k.e.betrag, datum, wie: k.e.wie, wem, posten: (k.v && k.v.posten) || (k.L && k.L.posten) || [] };
     kontoStatus.set(k.e.id, { art: "offen", O }); kontoOffen.push(O);
   }
@@ -1115,7 +1115,7 @@ function exportBlaetter(Z, zeitFmt, heute = tagVon(Date.now())) {
     summe: null });
   /* Op den Konto (vom Nutzer, 30.11.2026): Weitergaben von WERO/Bar auf den Millebéier-Konto und was noch bei wem liegt */
   const kName = id => { const z = Z.nachId.get(id); if (!z) return id; const v = Z.vkNachId.get(z.ref), L = Z.livraisons.find(x => x.lid === z.ref); return (v && v.kaeufer) || (L && L.kunde) || id; };
-  blaetter.push({ name: "Op den Konto", titel: "Op den Konto", info: [`WERO a Bar ginn op de private Konto bzw. an d'Täsch, dono op de Millebéier-Konto. Zuelunge virum ${datumKurz(KONTO_AB)} gëllen als iwwerwisen.`],
+  blaetter.push({ name: "Op den Konto", titel: "Op den Konto", info: [`WERO a Bar ginn op de private Konto bzw. an d'Täsch, dono op de Millebéier-Konto. Zuelungen, déi virum ${datumKurz(kontoAbTag())} agedroe goufen, gëllen als iwwerwisen.`],
     kopf: ["Datum", "Vum", "Fir", "Betrag", "Status"],
     zeilen: [...(Z.kontoAbgaben || []).map(A => [datumKurz(A.datum), A.wer, A.zahlungen.map(kName).join(", "), A.betrag, "op den Konto"]),
       ...(Z.kontoOffen || []).map(O => [datumKurz(O.datum), O.wer, `${ZAHLARTEN[O.wie]} · ${O.wem}`, O.betrag, "nach net op den Konto"])], summe: null });
@@ -1340,8 +1340,12 @@ function kontoText(Z, e) {
   if (!k) return "";
   return k.art === "abgabe" ? `${datumKurz(k.A.datum)} vum ${k.A.wer}` : k.art === "vir" ? "virum Stichdag" : `nach beim ${k.O.wer}`;
 }
-/* Stichtag „Op den Konto“ (vom Nutzer, 30.11.2026): WERO/Bar mit Zahltag davor gelten als schon weitergegeben. Tests setzen KONTO_AB_TEST. */
-const KONTO_AB = (typeof window !== "undefined" && window.KONTO_AB_TEST) || "2026-12-01";
+/* Stichtag „Op den Konto“ (vom Nutzer, 30.11.2026, Fassung b): WERO/Bar, die vor dem 30.11.2026 (0 Uhr Luxemburg) **eingetragen** wurden, gelten
+   als schon weitergegeben — entscheidend ist der Eintrag, nicht der Zahltag (eine alte Zahlung, die heute eingetragen wird, liegt noch bei jemandem).
+   Tests setzen window.KONTO_AB_TEST (Tag), auch zur Laufzeit. */
+const KONTO_AB = "2026-11-30";
+const kontoAbTag = () => (typeof window !== "undefined" && window.KONTO_AB_TEST) || KONTO_AB;
+const kontoAbMs = () => { const t = kontoAbTag(); return Date.parse(t.includes("T") ? t : t + "T00:00:00+01:00"); }; /* Test darf einen genauen Zeitpunkt setzen */
 function zahlNummern(Z) {
   const m = new Map(), je = {};
   for (const e of Z.liste) if (e.art === "zahlung") { const j = tagVon(e.zeit).slice(0, 4); je[j] = (je[j] || 0) + 1; m.set(e.id, `Z-${j}-${String(je[j]).padStart(3, "0")}`); }
