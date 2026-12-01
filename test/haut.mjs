@@ -208,6 +208,7 @@ ist("Stock nach 6 min: wieder die vier Knöpfe", await p.evaluate(() => [documen
   await k.evaluate(() => { delete window.KONTO_AB_TEST; });
   await k.evaluate(() => { localStorage.setItem("millebeier_v1_probe", "[]"); SERVER = []; AUSGANG = []; merke(SP_PROBE, []); merke(SP_DATEN, []); merke(SP_AUSGANG, []); neuRechnen(); render(); });
   await daten("2026-12-05");
+  ist("Konto-Karte steht ganz oben über den Aufgaben (vom Nutzer, 01.12.2026)", await k.evaluate(() => { const c = [...document.querySelectorAll("#t-haut .card[id]")].map(x => x.id); return c.indexOf("hKonto") === 0 && c.indexOf("hKonto") < c.indexOf("hAuf"); }), true);
   ist("Konto-Karte: WERO und Bar, nicht SumUp, mit Summe", await k.locator("#hKonto").innerText(), t => t.includes("Bei dir, nach net op den Konto") && t.includes("WERO · Colbach Philippe") && t.includes("Bar · Scheuer Claude") && !t.includes("Karte Kevin") && t.includes("72 €"));
   await k.click("#hKontoBtn"); await warte(300);
   ist("Fenster: beide angehakt, 72 €, Text für die Bank", [await k.locator("#kontoWahl [data-kz]:checked").count(), await k.locator("#kontoSum").innerText(), await k.inputValue("#kontoText")], ([n, s, t]) => n === 2 && s === "72 €" && t.startsWith("Colbach Philippe 60 / Scheuer Claude 12") && t.includes("NEIPA"));

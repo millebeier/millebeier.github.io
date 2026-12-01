@@ -380,7 +380,7 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   (Anlass: Zahlung von gestern gelöscht und neu mit WERO eingetragen, erschien mit Zahltag-Regel nicht); Tests setzen `window.KONTO_AB_TEST`, auch zur Laufzeit. Das Geld ist bei dem, der die Zahlung **eingetragen** hat (`durch`; „Bei wiem ass d'Geld?“ bewusst nicht gefragt).
   `rechne`: `Z.kontoOffen` (wer, wem, betrag inkl. Drénkgeld, datum, posten), `Z.kontoAbgaben`, `Z.kontoStatus` (je Zahlung abgabe/vir/offen); SumUp
   und Iwwerweisung = direkt. Eintrag **`kontoabgabe`** (zahlungen[] = ids, betrag, datum? nur wenn nicht heute; durch = wer überwiesen hat), Löschen im
-  Verlauf = wieder offen. **Startseite**: Karte „🏦 Bei dir, nach net op den Konto“ (nur meine, max. 5, Zesummen, `kontoKarte`) mit „🏦 Op den
+  Verlauf = wieder offen. **Startseite**: Karte „🏦 Bei dir, nach net op den Konto“ (nur meine, max. 5, Zesummen, `kontoKarte`; **seit Fassung 01.12. a ganz oben** unter den drei Knöpfen, vor „Fir dech ze maachen“, sobald etwas da ist — vom Nutzer: „das Wichtigste, das Geld soll nicht rumliegen“) mit „🏦 Op den
   Millebéier-Konto iwwerwisen“ → Fenster `#kontoWahl` (`kontoFenster`: alle angehakt, Summe, Datum, „Text fir d'Bank“ zum Kopieren `kontoBankText`,
   max. 140 Zeichen; zählt in `mittenImEintrag`); „Alles ›“ → Buchhaltung „Op den Konto“. **Buchhaltung**: Zuelungen mit Spalte „Op den Konto“
   (`kontoText`: „9.12.2026 vum Laurent“ / „nach beim X“ / „virum Stichdag“ / „direkt“), neue Ansicht **„Op den Konto“** (Weitergaben im Zeitraum + „Nach
