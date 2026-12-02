@@ -333,16 +333,17 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   geändert = gelb + „amplaz 3 €“, Betrag rechnet mit (`stueckPreis`). Gilt nur für diesen Verkauf/diese Bestellung, Listenpreis bleibt. Gespeichert
   als `posten[].preis` (nur wenn abweichend, `postenMitPreis`); Bestellung ändern holt ihn zurück, „Geliwwert“ übernimmt ihn. `anteil` gewichtet mit
   dem eigenen Preis; `rechnungZeilen` nimmt die Stückpreise **genau**, wenn der Betrag dazu passt (sonst anteilig wie bisher). `postenText` zeigt „à 2,50 €“.
-- **Präis nodréiglech änneren** (vom Nutzer, 02.12.2026, Fassung a: Bestellung geliefert, Rechnung sollte gemacht werden, Preis falsch): **solange
-  ein Verkauf nicht ganz bezahlt ist** (`preisAenderbar`: `v.offen > 0`, angekündigte Überweisung zählt als nicht bezahlt). Drei Stellen: kleiner Knopf
-  **„✎ Präis“** (`preisKnopf`, gebunden in `rechKnoepfe`) am Verkauf unter Ausstoend und an der gelieferten Bestellung → Fenster `#preisWahl`
-  (`preisFenster`, `PREIS_OFFEN` zählt in `mittenImEintrag`; je Bier ein Stückpreis-Feld, Vorschau „→ neuer Betrag“); im **Rechnungsfenster** sind die
-  Stückpreise dann Felder (`RFORM.preise`, `.rpreis`, `rPreisV`), Total rechnet mit, „PDF maachen“ speichert die Korrektur mit. Eintrag **`preis`**
+- **Präis nodréiglech änneren** (vom Nutzer, 02.12.2026: Bestellung geliefert, Rechnung sollte gemacht werden, Preis falsch): **nur im
+  Rechnungsfenster** (Fassung c — ein eigener Knopf „✎ Präis“ an Ausstoend/Bestellung war kurz drin, vom Nutzer wieder weg: „es reicht in Rechnung
+  maachen“), und nur **solange der Verkauf nicht ganz bezahlt ist** (`preisAenderbar`: `v.offen > 0`, angekündigte Überweisung zählt als nicht bezahlt).
+  Dann sind die Stückpreise Felder (`RFORM.preise`, `.rpreis`, `rPreisV`), Total rechnet mit, „PDF maachen“ speichert die Korrektur. Verkäufe ohne
+  gewünschte Rechnung erreicht man über „🧾 Rechnung nodréiglech“. Eintrag **`preis`**
   (ref = Verkauf, posten **mit** Stückpreis, betrag = neuer Bier-Betrag, vorher = alter); `rechne` nimmt je Verkauf die neueste (nur wenn Sorten/Anzahl
   genau gleich, sonst ignoriert) → `v.betrag`/`v.posten`/Umsatz, `v.preisAlt`. Neuer Betrag (inkl. freier Positionen) **nie unter dem schon Bezahlten**
   (`preisPruef`: Meldung „Et ass schonn X € bezuelt“); liegt eine angekündigte Überweisung über dem neuen Rest → Rückfrage. Verlauf „💶 Präis geännert: …
-  12 € → 10 €“ (löschbar = alter Preis), Buchhaltung „Ännerungen“. Bezahlte Verkäufe: kein Knopf, im Rechnungsfenster nur lesen. Gelieferte Karte zeigt
-  jetzt Betrag/Biere des Verkaufs (nicht mehr der Bestellung).
+  18 € → 12 €“ (löschbar = alter Preis), Buchhaltung „Ännerungen“. Bezahlt: im Rechnungsfenster nur lesen. Gelieferte Karte zeigt Betrag/Biere des Verkaufs.
+  **Zahltag auf der Rechnung** (vom Nutzer, 02.12.2026, Fassung b): „Déjà payé le 28.11.2026 (…)“ bzw. „Montant déjà réglé le … — merci !“, mehrere
+  Tage „les … et …“ (`bezahltAm`, `v.zahlTage` aus `rechne`: Zahltag `datum` bzw. Eintragstag, bei Überweisung der Tag aus „✓ Ukomm“).
 - **Buchhaltung** (vom Nutzer, 20.–22.11.2026, Entwurf als Bild gezeigt, „passt“; Fassung 22.11. a): Zahnrad ⚙️ → „📒 Buchhaltung“
   (`TAB = "buch"`, `#t-buch`, `renderBuch`, Zustand `BUCH`), gedacht auch für den Computer (Browser, drucken). Einmal im Jahr wird abgelegt;
   Ziel „alles wiederfinden“. Oben **Zeitraum** (Dëst Joer / Lescht Joer / Dëse Mount / Fräi, vum–bis) und **Filter** Béier, Zuelaart,

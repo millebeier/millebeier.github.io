@@ -330,10 +330,6 @@ textarea{width:100%;font:16px/1.4 inherit;padding:10px;border-radius:10px;border
 #zahlWahl .card{width:100%;max-width:520px;margin:0}
 #kontoWahl{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 #kontoWahl .card{width:100%;max-width:520px;margin:0;max-height:90vh;overflow:auto}
-#preisWahl{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
-#preisWahl .card{width:100%;max-width:520px;margin:0;max-height:90vh;overflow:auto}
-.przl{display:grid;grid-template-columns:1fr 92px 70px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.przl input{padding:8px;text-align:right;font-size:16px}.przl .z{text-align:right}
 .rpos input.rpreis{width:100%;padding:5px 6px;text-align:right;font-size:15px;border-style:dashed;border-color:var(--gelb)}
 .kzl{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer} .kzl input{width:24px;height:24px;min-height:0;accent-color:#2e9b4b;flex:none;appearance:auto;-webkit-appearance:checkbox;padding:0;margin:0;border:0;background:none} .kzl span{flex:1}
 .ksum{display:flex;justify-content:space-between;margin:12px 0;font-size:18px} #kontoText{font-size:14px}
@@ -433,7 +429,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
   <div id="frageKnoepfe"></div>
   <button class="haupt" id="frageZu" style="background:var(--card2);color:var(--text)">Ofbriechen</button></div></div>
 <div id="kontoWahl" class="versteckt"><div class="card" id="kontoInhalt"></div></div>
-<div id="preisWahl" class="versteckt"><div class="card" id="preisInhalt"></div></div>
 <div id="zahlWahl" class="versteckt"><div class="card"><h2 id="zahlTitel"></h2>
   <div id="zahlBetrag" class="versteckt"><label for="zahlWieviel">Wéivill?</label>
     <div class="zbetrag"><input id="zahlWieviel" inputmode="decimal" autocomplete="off"><b>€</b></div>
@@ -450,7 +445,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "02.12.2026 a";
+const FASSUNG = "02.12.2026 c";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -724,7 +719,9 @@ function rechne(eintraege) {
       L.vorbezahlt = runde(L.vorbezahlt + e.betrag - (e.tip || 0)); L.vorTip = runde(L.vorTip + (e.tip || 0)); if (e.wie && !L.vorWie.includes(e.wie)) L.vorWie.push(e.wie);
       v = L.verkauf;
     } else { v = vk.get(e.ref); if (!v) continue; } // Verkauf rückgängig gemacht → Zahlung zählt nicht mehr
-    if (v) { v.bezahlt = runde(v.bezahlt + e.betrag - (e.tip || 0)); if (e.tip) v.tip = runde((v.tip || 0) + e.tip); if (e.wie) (v.wie ||= []).includes(e.wie) || v.wie.push(e.wie); }
+    if (v) { v.bezahlt = runde(v.bezahlt + e.betrag - (e.tip || 0)); if (e.tip) v.tip = runde((v.tip || 0) + e.tip); if (e.wie) (v.wie ||= []).includes(e.wie) || v.wie.push(e.wie);
+      /* Bezahlt den … (vom Nutzer, 02.12.2026: auf die Rechnung): Zahltag, bei Überweisung der Tag „ukomm“ */
+      const zb = e.wart ? zbest.get(e.id) : null; (v.zahlTage ||= []).push(zb ? zb.datum || tagVon(zb.zeit) : e.datum || tagVon(e.zeit)); }
     if (e.tip) trinkgeld = runde(trinkgeld + e.tip);
     if (e.wie === "wero" || e.wie === "bar") kontoZ.push({ e, v, L: e.vor ? livNachLid.get(e.ref) : (v && v.livraison) || null });
     kasse = runde(kasse + e.betrag);
@@ -1056,8 +1053,10 @@ function rechnungDaten(Z, v, F) {
     /* echter Tag der Lieferung bzw. des Verkaufs (vom Nutzer, 20.11.: am 19. geliefert, geplant war der 20.) — im Fenster änderbar */
     lieferLabel: L ? "Livraison du" : "Date de vente", lieferText: datumLang(F.liefer || tagVon(v.zeit)),
     adresse: String(F.adresse || "").split("\n").map(x => x.trim()).filter(Boolean), anlass: (F.anlass || "").trim(),
-    zeilen, total, bezahlt, rest, bezahltText: `Déjà payé${wie}${rest > 0 ? " — acompte" : ""}`, kurzName: v.kaeufer };
+    zeilen, total, bezahlt, rest, bezahltText: `Déjà payé${bezahltAm(v)}${wie}${rest > 0 ? " — acompte" : ""}`, bezahltAm: bezahltAm(v), kurzName: v.kaeufer };
 }
+/* „ le 28.11.2026“ bzw. „ les 20.11.2026 et 28.11.2026“ — Tage der Zahlungen (vom Nutzer, 02.12.2026) */
+const bezahltAm = v => { const d = [...new Set(v.zahlTage || [])].sort().map(datumLang); return !d.length ? "" : d.length === 1 ? ` le ${d[0]}` : ` les ${d.slice(0, -1).join(", ")} et ${d[d.length - 1]}`; };
 const rechnungDateiname = (v, nr) => `Facture_${nr}_${String(v.kaeufer).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40)}.pdf`;
 // Zahlungsart eigens (vom Nutzer: in Iwwersiicht und Excel muss klar stehen, wie bezahlt wurde)
 const wieListe = v => v && v.wie && v.wie.length ? v.wie.map(w => ZAHLARTEN[w]).join(", ") : "";
@@ -1692,37 +1691,7 @@ function kontoBankText(l) {
   const t = l.map(O => `${O.wem} ${String(runde(O.betrag)).replace(".", ",")}`).join(" / ") + (biere.length ? " – " + biere.join(", ") : "");
   return t.length > 140 ? t.slice(0, 139) + "…" : t;
 }
-let KONTO_OFFEN = false, PREIS_OFFEN = false;
-/* „✎ Präis“ (vom Nutzer, 02.12.2026): Stückpräisser vun engem nach net bezuelte Verkaf nodréiglech änneren */
-const preisKnopf = v => preisAenderbar(v) ? `<button class="knopf klein" data-vpreis="${esc(v.id)}">✎ Präis</button>` : "";
-const preisKnoepfe = root => root.querySelectorAll("[data-vpreis]").forEach(b => b.onclick = ev => { ev.stopPropagation(); preisFenster(b.dataset.vpreis); });
-function preisFenster(vid) {
-  const v = Z.vkNachId.get(vid); if (!preisAenderbar(v)) return;
-  const box = $("#preisWahl"), c = $("#preisInhalt"), z = rechnungZeilen(Z, v);
-  const werte = z.map(x => zahlText(x.preis.toFixed(2)));
-  c.innerHTML = `<h2>✎ Präis änneren · ${esc(v.kaeufer)}</h2><div class="hinweis" style="margin:0 0 6px">Gëllt nëmme fir dëse Verkaf. Den normale Präis vum Béier bleift.</div>
-    ${v.posten.map((p, i) => `<div class="przl"><span>${p.n} × ${esc(artikelText(p.sorte))}</span><input data-pr="${i}" inputmode="decimal" value="${esc(werte[i])}" aria-label="Präis pro Stéck"><span class="z" data-prt="${i}"></span></div>`).join("")}
-    <div class="ksum"><span>Bis elo ${euro(v.ware)}</span><b id="preisSum"></b></div>
-    ${v.bezahlt ? `<div class="hinweis">Scho bezuelt: ${euro(v.bezahlt)}</div>` : ""}${v.betrag > v.ware ? `<div class="hinweis">+ ${euro(v.betrag - v.ware)} fräi Positiounen op der Rechnung</div>` : ""}
-    <div id="preisMeld"></div>
-    <div class="knopfe" style="margin-top:12px"><button class="knopf akt" id="preisOk">Späicheren</button><button class="knopf" id="preisZu">Ofbriechen</button></div>`;
-  const lesen = () => { const l = [...c.querySelectorAll("[data-pr]")].map(i => zahlAus(i.value)); return l.some(x => x == null || !isFinite(x) || x < 0) ? null : l; };
-  const neu = () => { const l = lesen();
-    v.posten.forEach((p, i) => { const x = l ? l[i] : zahlAus(c.querySelector(`[data-pr="${i}"]`).value); c.querySelector(`[data-prt="${i}"]`).textContent = x == null || x < 0 ? "–" : euro(runde(p.n * x)); });
-    $("#preisSum").textContent = l ? "→ " + euro(preisMit(v, l).ware) : "–"; };
-  c.querySelectorAll("[data-pr]").forEach(i => i.oninput = neu); neu();
-  const zu = () => { box.classList.add("versteckt"); PREIS_OFFEN = false; if (document.activeElement) document.activeElement.blur(); render(); };
-  $("#preisZu").onclick = zu;
-  $("#preisOk").onclick = () => {
-    const meld = t => { $("#preisMeld").innerHTML = t ? `<div class="meldung fehler">${esc(t)}</div>` : ""; };
-    const l = lesen(); if (!l) return meld("All Präisser mussen eng Zuel sinn (0 oder méi).");
-    const vv = preisMit(v, l);
-    if (vv.ware === runde(v.ware) && vv.posten.every((p, i) => p.preis === runde(z[i].preis))) return zu();
-    const pr = preisPruef(v, vv.betrag); if (pr && pr.fehler) return meld(pr.fehler); if (pr && pr.frage && !confirm(pr.frage)) return;
-    eintragen([preisEintrag(v, vv)]); zu();
-  };
-  box.classList.remove("versteckt"); PREIS_OFFEN = true;
-}
+let KONTO_OFFEN = false;
 function kontoFenster(ich) {
   const l = (Z.kontoOffen || []).filter(O => O.wer === ich); if (!l.length) return;
   const sel = new Set(l.map(O => O.e.id)), box = $("#kontoWahl"), c = $("#kontoInhalt");
@@ -2622,7 +2591,7 @@ function renderLListe() {
     const knoepfe = !v ? `<button class="knopf akt" data-geliwwert="${esc(L.id)}">🚚 Ze liwweren</button>
         <button class="knopf" data-led="${esc(L.id)}">✎ Änneren</button>
         <button class="knopf" data-lweg="${esc(L.id)}">Läschen</button><button class="knopf gelbk" data-lauf="${esc(L.lid)}">+ Aufgab</button>`
-      : `${v.rechnungWunsch && !v.rechnungGemacht ? `<button class="knopf akt" data-rech="${esc(v.id)}">🧾 Rechnung maachen</button>` : rechNachKnopf(v)}${preisKnopf(v)}
+      : `${v.rechnungWunsch && !v.rechnungGemacht ? `<button class="knopf akt" data-rech="${esc(v.id)}">🧾 Rechnung maachen</button>` : rechNachKnopf(v)}
          ${offenRest(v) > 0 ? `<button class="knopf akt" data-lbezuelt="${esc(v.id)}">${euro(offenRest(v))} bezuelt ✓</button>` : ""}`;
     return `<div class="liv" data-lid="${esc(L.lid)}"><div class="kopfz"><b>${esc(L.kunde)}</b><span>${euro(v ? v.betrag : L.betrag)}</span></div>
       <div class="wann ${!v && L.datum <= heute ? "faellig" : ""}">${!v && L.datum < heute ? "⚠️ " : ""}${esc(datumKurz(v ? tagVon(v.zeit) : L.datum))} · ${esc(postenText(v ? v.posten : L.posten))} · ${esc(L.kontakt)}${L.aus !== L.kontakt ? ` (${esc(L.aus === LAGER ? "vum Lager" : "vum " + L.aus)})` : ""}</div>
@@ -3078,7 +3047,7 @@ function rechnungPdf(jsPDF, R, B, vorher) { // vorher: bestehendes Dokument (Sam
     zeile([["Prière de virer le montant de ", 0], [geldF(R.rest), 1], [" au BCEE : ", 0], ["LU43 0019 8055 2021 9000", 1]]);
     zeile([["avec la mention „", 0], [`Facture ${R.nr} – ${R.kurzName}`, 1], ["“.", 0]]);
     zeile([[`Payable dans les 30 jours (jusqu'au ${R.faelligText}).`, 0]]);
-  } else { doc.text("Montant déjà réglé — merci !", L, y); y += 5.5; }
+  } else { doc.text(`Montant déjà réglé${R.bezahltAm || ""} — merci !`, L, y); y += 5.5; }
   // Merci mit Krug
   y += 7; doc.setFontSize(10.5); doc.setFont("helvetica", "normal"); doc.text("MERCI pour votre commande !", L, y);
   if (B.krug) doc.addImage(B.krug, "PNG", L + doc.getTextWidth("MERCI pour votre commande !") + 3, y - 5.5, 7, 7);
@@ -3263,7 +3232,6 @@ function rechChip(v) {
 function rechKnoepfe(root) {
   root.querySelectorAll("[data-rech]").forEach(b => b.onclick = ev => { ev.stopPropagation(); rechnungOeffnen(b.dataset.rech); });
   root.querySelectorAll("[data-rechz]").forEach(b => b.onclick = ev => { ev.stopPropagation(); rechnungZeigen(b.dataset.rechz); });
-  preisKnoepfe(root);
 }
 const rechFehlt = v => v.rechnungWunsch && !v.rechnungGemacht;
 // Nicht gewünscht, aber doch gebraucht (vom Nutzer, 20.11.2026): kleiner grauer Knopf — anders als der gelbe Hinweis
@@ -3344,7 +3312,7 @@ function renderOffen() {
   </div>
   ${liste.length ? liste.map((K, i) => `<div class="card kunde">
     <div class="kopfz"><h2 style="margin:0">${esc(K.name)}</h2><span class="betrag">${euro(K.sichtOffen)}</span></div>
-    ${K.sicht.map(v => `<div class="vk"><span>${v.livraison ? `🚚 Bestellung ${esc(datumKurz(v.livraison.datum))}` : datumText(v.zeit)} · ${esc(postenText(v.posten))}${v.betrag > v.ware ? ` + ${euro(v.betrag - v.ware)} fräi Positiounen` : ""}<br><small class="muted">${esc(beim(v.verkaeufer))}${v.bezahlt ? ` · ${euro(v.bezahlt)} scho bezuelt` : ""}${v.rech ? ` · Rechnung ${tageVon(v.rech.datum, heuteLux()) ? `zënter ${tageVon(v.rech.datum, heuteLux())} Deeg` : "vun haut"}` : ""}</small>${rechChip(v) ? `<div style="margin-top:4px">${rechChip(v)}</div>` : ""}${rechNachKnopf(v) || preisKnopf(v) ? `<div>${rechNachKnopf(v)}${preisKnopf(v)}</div>` : ""}${(v.wart || []).map(wartHtml).join("")}${K.bez.length > 1 && offenRest(v) > 0 ? `<div><button class="knopf akt klein vbez" data-vbez="${esc(v.id)}">${euro(offenRest(v))} bezuelt ✓</button></div>` : ""}</span><span>${euro(v.offen)}</span></div>`).join("")}
+    ${K.sicht.map(v => `<div class="vk"><span>${v.livraison ? `🚚 Bestellung ${esc(datumKurz(v.livraison.datum))}` : datumText(v.zeit)} · ${esc(postenText(v.posten))}${v.betrag > v.ware ? ` + ${euro(v.betrag - v.ware)} fräi Positiounen` : ""}<br><small class="muted">${esc(beim(v.verkaeufer))}${v.bezahlt ? ` · ${euro(v.bezahlt)} scho bezuelt` : ""}${v.rech ? ` · Rechnung ${tageVon(v.rech.datum, heuteLux()) ? `zënter ${tageVon(v.rech.datum, heuteLux())} Deeg` : "vun haut"}` : ""}</small>${rechChip(v) ? `<div style="margin-top:4px">${rechChip(v)}</div>` : ""}${rechNachKnopf(v) ? `<div>${rechNachKnopf(v)}</div>` : ""}${(v.wart || []).map(wartHtml).join("")}${K.bez.length > 1 && offenRest(v) > 0 ? `<div><button class="knopf akt klein vbez" data-vbez="${esc(v.id)}">${euro(offenRest(v))} bezuelt ✓</button></div>` : ""}</span><span>${euro(v.offen)}</span></div>`).join("")}
     ${K.bez.length > 1 ? `<div class="vbtrenn"></div>` : ""}
     <div class="knopfe">
       ${K.bez.length ? `<button class="knopf akt" data-alles="${i}">${K.bez.length === 2 ? "Béid zesummen: " : K.bez.length > 2 ? `All ${K.bez.length} zesummen: ` : ""}${euro(K.bezOffen)} bezuelt ✓</button>
@@ -4377,7 +4345,7 @@ function mittenImEintrag() {
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return true;
   if (TAB === "einst" && EFORM) return true;
   if (TAB === "kalender" && A_EDIT) return true;
-  if (KONTO_OFFEN || PREIS_OFFEN) return true;
+  if (KONTO_OFFEN) return true;
   if (FORM && (kundeLabel(FORM.k) || Object.values(FORM.n).some(n => n > 0) || FORM.betrag != null)) return true;
   if (BFORM && String(BFORM.n).trim()) return true;
   if (KFORM) return true;

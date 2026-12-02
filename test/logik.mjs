@@ -430,7 +430,7 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   ist("Pro Bier nur der Bier-Betrag", L.proSorte(Y, "NEIPA").filter(x => x.kunde === "Ferro").reduce((a, x) => a + x.recetten, 0), 210);
   ist("Nächste Nummer", [L.naechsteNr(Y, "2026-12-01"), L.naechsteNr(Y, "2027-01-02")], ["2026-002", "2027-001"]);
   const D = L.rechnungDaten(Y, V, V.rech);
-  ist("PDF-Daten: Total, bezahlt, Rescht, fällig, Adresse", [D.total, D.bezahlt, D.rest, D.faelligText, D.adresse, D.bezahltText, D.lieferLabel], [250, 100, 150, "20.12.2026", ["Ferro", "Rue 1"], "Déjà payé (Iwwerweisung) — acompte", "Date de vente"]);
+  ist("PDF-Daten: Total, bezahlt, Rescht, fällig, Adresse", [D.total, D.bezahlt, D.rest, D.faelligText, D.adresse, D.bezahltText, D.lieferLabel], [250, 100, 150, "20.12.2026", ["Ferro", "Rue 1"], "Déjà payé le 20.11.2026 (Iwwerweisung) — acompte", "Date de vente"]);
   ist("💡 Rechnung maachen nur für Café nicht, für Ferro gemacht → weg", L.autoAufgaben(Y, "2026-11-20").filter(a => a.typ === "rechnung").length, 0);
   ist("💡 nicht verschickt erst ab dem Tag danach", [L.autoAufgaben(Y, "2026-11-20").some(a => a.typ === "verschickt"), L.autoAufgaben(Y, "2026-11-21").filter(a => a.typ === "verschickt").map(a => a.text)], [false, ["Rechnung 2026-001 nach net verschéckt: Ferro"]]);
   const Y2 = L.rechne([ab, v1, v2, r1, z1, R("rversand", { ref: v1.id })]);
@@ -499,6 +499,9 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   ist("andere Menge: ignoriert", L.rechne([...basis, v, falsch]).verkaeufe[0].betrag, 42);
   const z = E("zahlung", { ref: v.id, betrag: 37, wie: "bar" });
   ist("danach bezahlt: offen 0", L.rechne([...basis, v, p1, z]).verkaeufe[0].offen, 0);
+  const zw = E("zahlung", { ref: v.id, betrag: 20, wie: "bank", wart: true }), zb = E("zbest", { ref: zw.id, datum: "2026-11-28" }), zbar = E("zahlung", { ref: v.id, betrag: 17, wie: "bar", datum: "2026-11-20" });
+  ist("Zahltage: Überweisung = Tag ukomm, Bar = Zahltag", L.rechne([...basis, v, p1, zw, zb, zbar]).verkaeufe[0].zahlTage.sort(), ["2026-11-20", "2026-11-28"]);
+  ist("Zahltage: angekündigt zählt nicht", L.rechne([...basis, v, zw]).verkaeufe[0].zahlTage, undefined);
   ist("Verlauf-Text", L.beschreibe(p1, Y), "💶 Präis geännert: Ferro · 10 × NEIPA à 2,50 €, 4 × Brown Porter à 3 € · 42 € → 37 €");
 }
 // Op den Konto (vom Nutzer, 30.11.2026): WERO/Bar, ab dem Stichtag (30.11.2026) eingetragen, bei dem, der einträgt, bis zur Weitergabe

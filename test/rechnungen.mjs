@@ -232,22 +232,13 @@ await A.evaluate(() => { eintragen([{ art: "verkauf", verkaeufer: "Laurent", kae
 await warte(400);
 const pp = () => A.evaluate(() => Z.verkaeufe.find(v => v.kaeufer === "Preis Paul"));
 const ppId = (await pp()).id;
-ist("Ausstoend: „✎ Präis“ am offenen Verkauf", await A.locator(`#t-offen [data-vpreis="${ppId}"]`).count(), 1);
-await A.click(`#t-offen [data-vpreis="${ppId}"]`); await warte(200);
-ist("Fenster: Stückpreis 3,00, bis elo 12 €", [await A.inputValue('#preisInhalt [data-pr="0"]'), await A.locator("#preisInhalt").innerText()], ([w, t]) => /^3[,.]00?$/.test(w) && t.includes("12 €"));
-await A.fill('#preisInhalt [data-pr="0"]', "2,5"); await A.dispatchEvent('#preisInhalt [data-pr="0"]', "input");
-ist("Vorschau → 10 €", await A.locator("#preisSum").innerText(), t => t.includes("10 €"));
-await A.click("#preisOk"); await warte(400);
-ist("gespeichert: Betrag 10, offen 10, Stückpreis 2,5", await pp().then(v => [v.betrag, v.offen, v.posten[0].preis]), [10, 10, 2.5]);
-ist("Ausstoend zeigt 10 €", await A.locator("#t-offen .kunde", { hasText: "Preis Paul" }).innerText(), t => t.includes("10 €") && !t.includes("12 €"));
-ist("Verlauf: Präis geännert", await A.evaluate(() => beschreibe(Z.liste.filter(e => e.art === "preis").pop(), Z)), t => t.includes("Präis geännert") && t.includes("12 € → 10 €"));
-ist("bezahlter Verkauf: kein „✎ Präis“", await A.evaluate(() => { const b = Z.verkaeufe.find(v => v.kaeufer === "Bezuelt Berta"); return !!document.querySelector(`[data-vpreis="${b.id}"]`) || preisAenderbar(b); }), false);
-// Teilweise bezahlt: nicht unter das Bezahlte
+ist("kein eigener Knopf „✎ Präis“ (vom Nutzer: nur im Rechnungsfenster)", await A.locator("[data-vpreis]").count(), 0);
+// Teilweise bezahlt: im Rechnungsfenster nicht unter das Bezahlte
 await A.evaluate(id => eintragen([{ art: "zahlung", ref: id, betrag: 8, wie: "bar" }]), ppId); await warte(400);
-await A.click(`#t-offen [data-vpreis="${ppId}"]`); await warte(200);
-await A.fill('#preisInhalt [data-pr="0"]', "1"); await A.dispatchEvent('#preisInhalt [data-pr="0"]', "input"); await A.click("#preisOk"); await warte(300);
-ist("unter dem Bezahlten: abgelehnt", [await A.locator("#preisMeld").innerText(), (await pp()).betrag], ([m, b]) => m.includes("schonn 8 € bezuelt") && b === 10);
-await A.click("#preisZu"); await warte(200);
+await A.evaluate(id => rechnungOeffnen(id), ppId); await warte(300);
+await A.fill('#rechKarte [data-rpr="0"]', "1"); await A.dispatchEvent('#rechKarte [data-rpr="0"]', "input"); await A.click("#rOk"); await warte(600);
+ist("unter dem Bezahlten: abgelehnt", [await A.locator("#rMeld").innerText(), (await pp()).betrag], ([m, b]) => m.includes("schonn 8 € bezuelt") && b === 12);
+await A.click("#rZu"); await warte(200);
 // Rechnungsfenster: Preis antippbar, PDF und Verkauf mit neuem Preis
 await A.evaluate(() => eintragen([{ art: "verkauf", verkaeufer: "Laurent", kaeufer: "Rech Rita", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18 }])); await warte(400);
 const rr = await A.evaluate(() => Z.verkaeufe.find(v => v.kaeufer === "Rech Rita").id);
@@ -257,13 +248,17 @@ await A.fill('#rechKarte [data-rpr="0"]', "2"); await A.dispatchEvent('#rechKart
 ist("Total rechnet mit: 12 €", await A.locator("#rSumme").innerText(), t => t.includes("12 €"));
 await A.click("#rOk"); await warte(2500);
 ist("Verkauf jetzt 12 €, PDF mit 2,00 und 12,00", [await A.evaluate(id => Z.vkNachId.get(id).betrag, rr), await pdfText(A)], ([b, pdf]) => b === 12 && pdf.includes("12,00") && pdf.includes("2,00"));
+ist("Verlauf: Präis geännert 18 € → 12 €", await A.evaluate(() => beschreibe(Z.liste.filter(e => e.art === "preis").pop(), Z)), x => x.includes("Präis geännert") && x.includes("18 € → 12 €"));
 await A.click("#ansichtZu"); await warte(200);
 // bezahlt → im Fenster nur lesen
 await A.evaluate(id => eintragen([{ art: "zahlung", ref: id, betrag: 12, wie: "bar" }]), rr); await warte(400);
 await A.evaluate(id => rechnungOeffnen(id), rr); await warte(300);
 ist("bezahlt: im Rechnungsfenster kein Preisfeld", await A.locator('#rechKarte [data-rpr]').count(), 0);
-await A.click("#rZu"); await warte(200);
-ist("Buchhaltung Ännerungen: Präis geännert", await A.evaluate(() => buchDaten(Z, { ...buchStart(), von: "2026-01-01", bis: "2099-12-31" }).aenderungen.filter(a => a.was === "Präis geännert").length), 2);
+await A.click("#rOk"); await warte(2500);
+{ const heute = await A.evaluate(() => datumLang(heuteLux()));
+  ist("PDF: bezahlt mit Datum (vom Nutzer, 02.12.2026)", await pdfText(A), pdf => pdf.includes("Montant d") && pdf.includes("le " + heute)); }
+await A.click("#ansichtZu"); await warte(200);
+ist("Buchhaltung Ännerungen: Präis geännert", await A.evaluate(() => buchDaten(Z, { ...buchStart(), von: "2026-01-01", bis: "2099-12-31" }).aenderungen.filter(a => a.was === "Präis geännert").length), 1);
 ist("keine Seitenfehler", [...A.konsole, ...B.konsole].filter(t => !/ERR_|net::|Failed to load/.test(t)), []);
 await browser.close();
 console.log(fehler ? `${fehler} Prüfung(en) fehlgeschlagen` : "alles gut");
