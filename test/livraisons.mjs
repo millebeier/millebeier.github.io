@@ -44,6 +44,7 @@ ist("geliefert: weg aus Ze liwweren", await p.locator("#lListe").innerText(), t 
 await p.click('[data-lstat="fertig"]'); await warte(200);
 ist("danach: ✓ geliwwert", await p.locator("#lListe").innerText(), t => t.includes("✓ geliwwert"));
 ist("geliwwert: aus dem Lager", await p.evaluate(() => [hat(Z, "Lager", "NEIPA"), hat(Z, "Lager", "Brown Porter")]), [76, 38]);
+ist("geliwwert, nicht bezahlt: „✎ Präis“ an der Bestellung (vom Nutzer, 02.12.2026)", await p.locator("#lListe [data-vpreis]").count(), 1);
 ist("geliwwert: Rechnung offen, Betrag offen", await p.locator("#lListe").innerText(), s => s.includes("Rechnung nach ze maachen") && s.includes("90 € op"));
 ist("steht unter Ausstoend", await p.evaluate(() => Z.kaeufer.find(k => k.name === "Ferro Forum").offen), 90);
 // Rechnung wie früher ohne Nummer (alter Haken) — das Fenster prüft test/rechnungen.mjs

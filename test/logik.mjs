@@ -483,6 +483,24 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   ist("Verlauf", [L.beschreibe(zw, Y), L.beschreibe(b, Y)], ["🏦 Iwwerweisung ugekënnegt: 30 € · Hoffmann (beim Jeff)", "✓ Iwwerweisung ukomm: 30 € den 5.11.2026 · Hoffmann"]);
 }
 
+// Präis nodréiglech änneren (vom Nutzer, 02.12.2026)
+{
+  const basis = [E("abfuellung", { sorte: "NEIPA", n: 50 }), E("abfuellung", { sorte: "Brown Porter", n: 20 })];
+  const v = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Ferro", posten: [{ sorte: "NEIPA", n: 10 }, { sorte: "Brown Porter", n: 4 }], betrag: 42 });
+  const p1 = E("preis", { ref: v.id, posten: [{ sorte: "NEIPA", n: 10, preis: 2.5 }, { sorte: "Brown Porter", n: 4, preis: 3 }], betrag: 37, vorher: 42 });
+  ist("preis: gültig", L.gueltig(p1), true);
+  ist("preis: ohne Stückpreis ungültig", L.gueltig({ ...p1, posten: [{ sorte: "NEIPA", n: 10 }] }), false);
+  let Y = L.rechne([...basis, v, p1]); const vv = Y.verkaeufe[0];
+  ist("neuer Betrag, Offen, Umsatz, Bestand unverändert", [vv.betrag, vv.ware, vv.offen, Y.personen.Jeff.umsatz, Y.offen, vv.preisAlt], [37, 37, 37, 37, 37, 42]);
+  const p2 = E("preis", { ref: v.id, posten: [{ sorte: "NEIPA", n: 10, preis: 2 }, { sorte: "Brown Porter", n: 4, preis: 3 }], betrag: 32, vorher: 37 });
+  ist("neueste Korrektur gilt", L.rechne([...basis, v, p1, p2]).verkaeufe[0].betrag, 32);
+  ist("Korrektur gelöscht → vorige", L.rechne([...basis, v, p1, p2, E("storno", { ref: p2.id })]).verkaeufe[0].betrag, 37);
+  const falsch = E("preis", { ref: v.id, posten: [{ sorte: "NEIPA", n: 9, preis: 2 }, { sorte: "Brown Porter", n: 4, preis: 3 }], betrag: 30 });
+  ist("andere Menge: ignoriert", L.rechne([...basis, v, falsch]).verkaeufe[0].betrag, 42);
+  const z = E("zahlung", { ref: v.id, betrag: 37, wie: "bar" });
+  ist("danach bezahlt: offen 0", L.rechne([...basis, v, p1, z]).verkaeufe[0].offen, 0);
+  ist("Verlauf-Text", L.beschreibe(p1, Y), "💶 Präis geännert: Ferro · 10 × NEIPA à 2,50 €, 4 × Brown Porter à 3 € · 42 € → 37 €");
+}
 // Op den Konto (vom Nutzer, 30.11.2026): WERO/Bar, ab dem Stichtag (30.11.2026) eingetragen, bei dem, der einträgt, bis zur Weitergabe
 {
   const basis = [E("abfuellung", { sorte: "NEIPA", n: 50 })];

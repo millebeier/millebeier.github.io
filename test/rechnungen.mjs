@@ -81,7 +81,7 @@ ist("Bestellungen: Knopf „🧾 Rechnung maachen“ an der gelieferten", await 
 await A.click("#lListe [data-rech]"); await warte(300);
 ist("Fenster: Adresse aus dem Client", await A.inputValue("#rAdr"), "FerroForum\nÀ l'attention de Max Muster\n1, rue de l'Exemple\nL-4335 Esch-sur-Alzette");
 ist("Fenster: Mail, Telefon, Anlass vorbelegt", [await A.inputValue("#rMail"), await A.inputValue("#rTel"), await A.inputValue("#rAnlass")], ["compta@ferroforum.lu", "+352 621 000 000", "Journée Patrimoine"]);
-ist("Fenster: Nummer erst beim PDF, Position aus der Bestellung", await A.locator("#rechKarte").innerText(), t => t.includes("Nummer kënnt beim PDF") && t.includes("24 btls.") && t.includes("NEIPA") && t.includes("2,50"));
+ist("Fenster: Nummer erst beim PDF, Position aus der Bestellung (Preis als Feld, noch nicht bezahlt)", [await A.locator("#rechKarte").innerText(), await A.inputValue('#rechKarte [data-rpr="0"]')], ([t, w]) => t.includes("Nummer kënnt beim PDF") && t.includes("24 btls.") && t.includes("NEIPA") && w === "2,50");
 ist("Fenster: Total, scho bezuelt, Rescht", await A.locator("#rSumme").innerText(), t => t.includes("60 €") && t.includes("20 €") && t.includes("40 €"));
 await A.click('[data-kop="rMail"]'); await warte(200);
 ist("Kopéieren: Mail in der Zwischenablage", [await A.evaluate(() => navigator.clipboard.readText()), await A.locator('[data-kop="rMail"]').innerText()], ["compta@ferroforum.lu", "✓ Kopéiert"]);
@@ -182,7 +182,7 @@ ist("Listenpreis unverändert", await A.evaluate(() => preisVon(Z.cfg, "NEIPA"))
 await A.click('[data-tab="offen"]'); await warte(200);
 ist("Ausstoend: „Rechnung nodréiglech“ beim Verkauf ohne Haken", await A.locator(`#t-offen .knopf.klein[data-rech="${vW.id}"]`).innerText(), "🧾 Rechnung nodréiglech");
 await A.click(`#t-offen .knopf.klein[data-rech="${vW.id}"]`); await warte(300);
-ist("Fenster: Stückpreis 2,50 genau", await A.locator("#rechKarte .rpos").innerText(), t => t.includes("6 btls.") && t.includes("2,50") && t.includes("15 €"));
+ist("Fenster: Stückpreis 2,50 genau", [await A.locator("#rechKarte .rpos").innerText(), await A.inputValue('#rechKarte [data-rpr="0"]')], ([t, w]) => t.includes("6 btls.") && w === "2,50" && t.includes("15 €"));
 await A.click("#rOk"); await warte(2500);
 ist("nodréiglech: Nummer " + J + "-003", await A.evaluate(id => Z.vkNachId.get(id).rech && Z.vkNachId.get(id).rech.nr, vW.id), J + "-003");
 ist("PDF: 2,50 €", (await pdfText(A)).includes("2,50"), true);
@@ -225,6 +225,45 @@ const vid0 = await A.locator("#t-uebersicht .kaufrech").first().getAttribute("da
 await A.locator("#t-uebersicht .kaufrech").first().click(); await warte(300);
 ist("🧾 in der Iwwersiicht öffnet das Fenster", [await A.locator("#rechWahl").isVisible(), await A.evaluate(() => RFORM && RFORM.vid)], v => v[0] && v[1] === vid0);
 await A.click("#rZu"); await warte(200);
+// Präis nodréiglech änneren, solang net bezuelt (vom Nutzer, 02.12.2026)
+await A.evaluate(() => { eintragen([{ art: "verkauf", verkaeufer: "Laurent", kaeufer: "Preis Paul", posten: [{ sorte: "NEIPA", n: 4 }], betrag: 12 },
+  { art: "verkauf", verkaeufer: "Laurent", kaeufer: "Bezuelt Berta", posten: [{ sorte: "NEIPA", n: 2 }], betrag: 6 }]);
+  const b = Z.verkaeufe.find(v => v.kaeufer === "Bezuelt Berta"); eintragen([{ art: "zahlung", ref: b.id, betrag: 6, wie: "bar" }]); O_WER = ""; TAB = "offen"; render(); });
+await warte(400);
+const pp = () => A.evaluate(() => Z.verkaeufe.find(v => v.kaeufer === "Preis Paul"));
+const ppId = (await pp()).id;
+ist("Ausstoend: „✎ Präis“ am offenen Verkauf", await A.locator(`#t-offen [data-vpreis="${ppId}"]`).count(), 1);
+await A.click(`#t-offen [data-vpreis="${ppId}"]`); await warte(200);
+ist("Fenster: Stückpreis 3,00, bis elo 12 €", [await A.inputValue('#preisInhalt [data-pr="0"]'), await A.locator("#preisInhalt").innerText()], ([w, t]) => /^3[,.]00?$/.test(w) && t.includes("12 €"));
+await A.fill('#preisInhalt [data-pr="0"]', "2,5"); await A.dispatchEvent('#preisInhalt [data-pr="0"]', "input");
+ist("Vorschau → 10 €", await A.locator("#preisSum").innerText(), t => t.includes("10 €"));
+await A.click("#preisOk"); await warte(400);
+ist("gespeichert: Betrag 10, offen 10, Stückpreis 2,5", await pp().then(v => [v.betrag, v.offen, v.posten[0].preis]), [10, 10, 2.5]);
+ist("Ausstoend zeigt 10 €", await A.locator("#t-offen .kunde", { hasText: "Preis Paul" }).innerText(), t => t.includes("10 €") && !t.includes("12 €"));
+ist("Verlauf: Präis geännert", await A.evaluate(() => beschreibe(Z.liste.filter(e => e.art === "preis").pop(), Z)), t => t.includes("Präis geännert") && t.includes("12 € → 10 €"));
+ist("bezahlter Verkauf: kein „✎ Präis“", await A.evaluate(() => { const b = Z.verkaeufe.find(v => v.kaeufer === "Bezuelt Berta"); return !!document.querySelector(`[data-vpreis="${b.id}"]`) || preisAenderbar(b); }), false);
+// Teilweise bezahlt: nicht unter das Bezahlte
+await A.evaluate(id => eintragen([{ art: "zahlung", ref: id, betrag: 8, wie: "bar" }]), ppId); await warte(400);
+await A.click(`#t-offen [data-vpreis="${ppId}"]`); await warte(200);
+await A.fill('#preisInhalt [data-pr="0"]', "1"); await A.dispatchEvent('#preisInhalt [data-pr="0"]', "input"); await A.click("#preisOk"); await warte(300);
+ist("unter dem Bezahlten: abgelehnt", [await A.locator("#preisMeld").innerText(), (await pp()).betrag], ([m, b]) => m.includes("schonn 8 € bezuelt") && b === 10);
+await A.click("#preisZu"); await warte(200);
+// Rechnungsfenster: Preis antippbar, PDF und Verkauf mit neuem Preis
+await A.evaluate(() => eintragen([{ art: "verkauf", verkaeufer: "Laurent", kaeufer: "Rech Rita", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18 }])); await warte(400);
+const rr = await A.evaluate(() => Z.verkaeufe.find(v => v.kaeufer === "Rech Rita").id);
+await A.evaluate(id => rechnungOeffnen(id), rr); await warte(300);
+ist("Rechnungsfenster: Preis als Feld", await A.locator('#rechKarte [data-rpr="0"]').count(), 1);
+await A.fill('#rechKarte [data-rpr="0"]', "2"); await A.dispatchEvent('#rechKarte [data-rpr="0"]', "input"); await warte(100);
+ist("Total rechnet mit: 12 €", await A.locator("#rSumme").innerText(), t => t.includes("12 €"));
+await A.click("#rOk"); await warte(2500);
+ist("Verkauf jetzt 12 €, PDF mit 2,00 und 12,00", [await A.evaluate(id => Z.vkNachId.get(id).betrag, rr), await pdfText(A)], ([b, pdf]) => b === 12 && pdf.includes("12,00") && pdf.includes("2,00"));
+await A.click("#ansichtZu"); await warte(200);
+// bezahlt → im Fenster nur lesen
+await A.evaluate(id => eintragen([{ art: "zahlung", ref: id, betrag: 12, wie: "bar" }]), rr); await warte(400);
+await A.evaluate(id => rechnungOeffnen(id), rr); await warte(300);
+ist("bezahlt: im Rechnungsfenster kein Preisfeld", await A.locator('#rechKarte [data-rpr]').count(), 0);
+await A.click("#rZu"); await warte(200);
+ist("Buchhaltung Ännerungen: Präis geännert", await A.evaluate(() => buchDaten(Z, { ...buchStart(), von: "2026-01-01", bis: "2099-12-31" }).aenderungen.filter(a => a.was === "Präis geännert").length), 2);
 ist("keine Seitenfehler", [...A.konsole, ...B.konsole].filter(t => !/ERR_|net::|Failed to load/.test(t)), []);
 await browser.close();
 console.log(fehler ? `${fehler} Prüfung(en) fehlgeschlagen` : "alles gut");
