@@ -487,7 +487,7 @@ Script lief nicht, und damit auch kein automatisches Update. In Code auf einer Z
 **Durchsicht aus Brauer-Sicht (17.11.2026), Antwort des Nutzers:** **Startseite und Reiter unten gebaut** (Fassung 17.11. a, siehe
 Aufbau). Später vielleicht: +6/+24-Knöpfe, Packs/Sonderpreise. **Abgelehnt** (vom Nutzer): Stand-Verkauf ohne
 Namen (Stand wird am Ende gesammelt unter Firma eingetragen), „Bargeld bei wem“, Fässer als Leihgut (sind keins), Rückgängig-Leiste,
-Reiter zusammenlegen (einzeln findet man sie eher), Startseite mit einklappbaren Kästen (roter Pfeil + Zahl, 30.11.2026 als Bild gezeigt; bleibt wie es ist), Afëllen-Termin → Bestand, „älteste Flaschen zuerst“.
+Reiter zusammenlegen (einzeln findet man sie eher), Startseite mit einklappbaren Kästen (roter Pfeil + Zahl, 30.11.2026 als Bild gezeigt; bleibt wie es ist), Nachfrage beim späteren Liefern „Datum op der Rechnung upassen?“ (03.12.2026; PDF behält das geplante Datum, Buchhaltung hat den echten Tag), Afëllen-Termin → Bestand, „älteste Flaschen zuerst“.
 Allgemeine Dateien ohne Bier (Logik kann `bier: ""` schon);
 Excel-Datei, die sich ständig selbst aktualisiert (vom Nutzer gefragt 14.11.2026, Wege besprochen, noch offen);
 Ausgaben (Malz, Hopfen, Flaschen) → Gewinn; Daueraufträge (in der alten Tabelle rot); Reservierungen; Kisten-Preis; Kassensturz (Ist-Betrag
