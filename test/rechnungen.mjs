@@ -259,6 +259,24 @@ await A.click("#rOk"); await warte(2500);
   ist("PDF: bezahlt mit Datum (vom Nutzer, 02.12.2026)", await pdfText(A), pdf => pdf.includes("Montant d") && pdf.includes("le " + heute)); }
 await A.click("#ansichtZu"); await warte(200);
 ist("Buchhaltung Ännerungen: Präis geännert", await A.evaluate(() => buchDaten(Z, { ...buchStart(), von: "2026-01-01", bis: "2099-12-31" }).aenderungen.filter(a => a.was === "Präis geännert").length), 1);
+// Rechnung vor der Lieferung (vom Nutzer, 03.12.2026): gestrichelter Chip an der geplanten Bestellung öffnet das Fenster
+await A.evaluate(() => { eintragen([{ art: "livraison", kunde: "Amicale Test", kontakt: "Laurent", aus: "Lager", datum: "2026-12-20", posten: [{ sorte: "NEIPA", n: 6 }], betrag: 18, rechnung: true }]);
+  TAB = "livraisons"; L_STATUS = "zu"; L_WER = ""; render(); });
+await warte(400);
+const amL = await A.evaluate(() => Z.livraisons.find(L => L.kunde === "Amicale Test").lid);
+const amKarte = () => A.locator(`#lListe .liv[data-lid="${amL}"]`);
+ist("Chip „Rechnung nach net geschéckt ›“ antippbar", await amKarte().locator(`button.rgef[data-rech="${amL}"]`).count(), 1);
+await amKarte().locator("button.rgef").click(); await warte(300);
+ist("Fenster: Livraison = geplantes Datum, Preis nicht änderbar (geplant)", [await A.inputValue("#rLiefer"), await A.locator('#rechKarte [data-rpr]').count(), await A.locator("#rechKarte").innerText()], ([d, n, t]) => d === "2026-12-20" && n === 0 && t.includes("6 btls."));
+await A.fill("#rAdr", "Amicale Test\nRue 1\nL-1111 Uert"); await A.dispatchEvent("#rAdr", "input");
+await A.click("#rOk"); await warte(2500);
+{ const pdf = await pdfText(A); ist("PDF vor der Lieferung: Livraison du 20.12.2026, 18,00", pdf.includes("Livraison du") && pdf.includes("20.12.2026") && pdf.includes("18,00"), true); }
+const amNr = await A.evaluate(id => Z.rechZiel.get(id).rech.nr, amL);
+await A.click("#ansichtZu"); await warte(300);
+await A.evaluate(() => { TAB = "livraisons"; L_STATUS = "zu"; render(); }); await warte(200);
+ist("Karte zeigt jetzt die Nummer", await amKarte().innerText(), x => x.includes("🧾 " + amNr));
+await warte(900); await amKarte().locator("[data-geliwwert]").click(); await warte(500);
+ist("geliefert: dieselbe Nummer am Verkauf, kein „Rechnung maachen“", await A.evaluate(nr => { const v = Z.verkaeufe.find(x => x.kaeufer === "Amicale Test"); return [v.rech && v.rech.nr === nr, Z.verkaeufe.filter(x => x.rechnungWunsch && !x.rechnungGemacht && x.kaeufer === "Amicale Test").length]; }, amNr), [true, 0]);
 ist("keine Seitenfehler", [...A.konsole, ...B.konsole].filter(t => !/ERR_|net::|Failed to load/.test(t)), []);
 await browser.close();
 console.log(fehler ? `${fehler} Prüfung(en) fehlgeschlagen` : "alles gut");

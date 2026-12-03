@@ -504,6 +504,23 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   ist("Zahltage: angekündigt zählt nicht", L.rechne([...basis, v, zw]).verkaeufe[0].zahlTage, undefined);
   ist("Verlauf-Text", L.beschreibe(p1, Y), "💶 Präis geännert: Ferro · 10 × NEIPA à 2,50 €, 4 × Brown Porter à 3 € · 42 € → 37 €");
 }
+// Rechnung vor der Lieferung (vom Nutzer, 03.12.2026): an der geplanten Bestellung (ref = lid), beim Liefern am Verkauf, gleiche Nummer
+{
+  const basis = [E("abfuellung", { sorte: "NEIPA", n: 50 })];
+  const l1 = E("livraison", { kunde: "Amicale", kontakt: "Jeff", aus: "Lager", datum: "2026-12-10", posten: [{ sorte: "NEIPA", n: 12 }], betrag: 36, rechnung: true });
+  const vz = E("zahlung", { ref: l1.id, vor: true, betrag: 10, wie: "bar", datum: "2026-12-04" });
+  const r1 = E("rechnung", { ref: l1.id, nr: "2026-050", datum: "2026-12-05", adresse: "Amicale" });
+  let Y = L.rechne([...basis, l1, vz, r1]); const P = Y.livraisons[0].rechP;
+  ist("geplant: Rechnung am Pseudo-Verkauf, bezahlt/offen aus Vorauszahlung, in Z.rechnungen", [P.rech.nr, P.bezahlt, P.offen, P.zahlTage, Y.rechnungen.map(v => v.rech.nr), Y.verkaeufe.length], ["2026-050", 10, 26, ["2026-12-04"], ["2026-050"], 0]);
+  const l2 = E("livraison", { ...l1, id: undefined, posten: [{ sorte: "NEIPA", n: 15 }], betrag: 45, vorher: l1.id }); delete l2.id; l2.id = "id-l2x";
+  Y = L.rechne([...basis, l1, vz, r1, E("storno", { ref: l1.id }), l2]);
+  ist("Bestellung geändert: Rechnung bleibt (lid), neuer Betrag", [Y.livraisons[0].rechP.rech.nr, Y.livraisons[0].rechP.betrag], ["2026-050", 45]);
+  const v = E("verkauf", { verkaeufer: "Jeff", kaeufer: "Amicale", posten: [{ sorte: "NEIPA", n: 15 }], betrag: 45, aus: "Lager", liv: "id-l2x" });
+  Y = L.rechne([...basis, l1, vz, r1, E("storno", { ref: l1.id }), l2, v]);
+  const vv = Y.verkaeufe[0];
+  ist("geliefert: dieselbe Rechnung am Verkauf, keine offene „Rechnung maachen“", [vv.rech && vv.rech.nr, vv.rechnungGemacht, Y.rechnungen.length, vv.bezahlt], ["2026-050", true, 1, 10]);
+  ist("Buchhaltung: Rechnung nicht storniert", L.buchDaten(Y, { von: "2026-01-01", bis: "2026-12-31", bier: "", wie: "", verk: "", kunde: "", status: "" }).rechnungen.map(r => [r.nr, r.storniert]), [["2026-050", false]]);
+}
 // Op den Konto (vom Nutzer, 30.11.2026): WERO/Bar, ab dem Stichtag (30.11.2026) eingetragen, bei dem, der einträgt, bis zur Weitergabe
 {
   const basis = [E("abfuellung", { sorte: "NEIPA", n: 50 })];

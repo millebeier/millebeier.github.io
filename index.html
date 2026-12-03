@@ -445,7 +445,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "02.12.2026 c";
+const FASSUNG = "03.12.2026 a";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -684,15 +684,25 @@ function rechne(eintraege) {
   /* Rechnungen (vom Nutzer, 20.11.2026): Wunsch = Haken beim Verkaufen oder an der Bestellung. Die neueste Fassung mit nr gilt (Ändern
      behält die Nummer). Freie Positionen erhöhen den geschuldeten Betrag (vom Nutzer), nicht den Bestand; `ware` = Betrag der Biere. */
   for (const v of vk.values()) { v.ware = v.betrag; v.rechnungWunsch = !!(v.rechnung || (v.livraison && v.livraison.rechnung)); v.rech = null; }
-  for (const e of aktiv) if (e.art === "rechnung" && vk.has(e.ref)) {
-    const v = vk.get(e.ref); v.rechnungGemacht = true;
+  /* Rechnung schon vor der Lieferung (vom Nutzer, 03.12.2026: „damit man sie mitgeben kann“): eine geplante Bestellung bekommt ein Rechnungs-Ziel
+     (wie ein Verkauf, ref = lid). Beim Liefern hängt dieselbe Rechnung (gleiche Nummer) am Verkauf. rechZiel: Verkauf-id → Verkauf, lid → Verkauf
+     (geliefert) bzw. Pseudo-Verkauf der geplanten Bestellung. */
+  const rechZiel = new Map(vk), livPseudo = [];
+  for (const L of liv.values()) {
+    if (L.verkauf) { rechZiel.set(L.lid, L.verkauf); continue; }
+    const P = { id: L.lid, istLiv: true, posten: L.posten, betrag: L.betrag, ware: L.betrag, kaeufer: L.kunde, kid: L.kid, kf: L.kf, verkaeufer: L.kontakt,
+      livraison: L, zeit: Date.parse(L.datum + "T12:00:00Z"), rechnungWunsch: !!L.rechnung, rech: null, bezahlt: 0, offen: L.betrag, wie: [] };
+    L.rechP = P; rechZiel.set(L.lid, P); livPseudo.push(P);
+  }
+  for (const e of aktiv) if (e.art === "rechnung" && rechZiel.has(e.ref)) {
+    const v = rechZiel.get(e.ref); v.rechnungGemacht = true;
     if (e.nr) v.rech = { id: e.id, nr: e.nr, datum: e.datum, liefer: e.liefer || "", adresse: e.adresse || "", anlass: e.anlass || "", mail: e.mail || "", tel: e.tel || "",
       frei: (e.frei || []).map(f => ({ ...f })), zeit: e.zeit, durch: e.durch, erst: v.rech ? v.rech.erst : e.zeit, erstDurch: v.rech ? v.rech.erstDurch : e.durch, verschickt: null };
   }
-  for (const e of aktiv) if (e.art === "rversand" && vk.has(e.ref) && vk.get(e.ref).rech) { const r = vk.get(e.ref).rech; if (!r.verschickt) { r.verschickt = e.zeit; r.verschicktDurch = e.durch; } }
-  for (const v of vk.values()) if (v.rech) {
+  for (const e of aktiv) if (e.art === "rversand" && rechZiel.has(e.ref) && rechZiel.get(e.ref).rech) { const r = rechZiel.get(e.ref).rech; if (!r.verschickt) { r.verschickt = e.zeit; r.verschicktDurch = e.durch; } }
+  for (const v of [...vk.values(), ...livPseudo]) if (v.rech) {
     const extra = runde(v.rech.frei.reduce((a, f) => a + f.n * f.preis, 0));
-    if (extra) { v.betrag = runde(v.ware + extra); pe(v.verkaeufer).umsatz += extra; }
+    if (extra) { v.betrag = runde(v.ware + extra); if (!v.istLiv) pe(v.verkaeufer).umsatz += extra; }
   }
   let kasse = 0;
   const kasseNach = {};
@@ -717,6 +727,7 @@ function rechne(eintraege) {
     if (e.vor) {
       const L = livNachLid.get(e.ref); if (!L) continue;
       L.vorbezahlt = runde(L.vorbezahlt + e.betrag - (e.tip || 0)); L.vorTip = runde(L.vorTip + (e.tip || 0)); if (e.wie && !L.vorWie.includes(e.wie)) L.vorWie.push(e.wie);
+      if (L.rechP) { const zb = e.wart ? zbest.get(e.id) : null; (L.rechP.zahlTage ||= []).push(zb ? zb.datum || tagVon(zb.zeit) : e.datum || tagVon(e.zeit)); }
       v = L.verkauf;
     } else { v = vk.get(e.ref); if (!v) continue; } // Verkauf rückgängig gemacht → Zahlung zählt nicht mehr
     if (v) { v.bezahlt = runde(v.bezahlt + e.betrag - (e.tip || 0)); if (e.tip) v.tip = runde((v.tip || 0) + e.tip); if (e.wie) (v.wie ||= []).includes(e.wie) || v.wie.push(e.wie);
@@ -741,6 +752,7 @@ function rechne(eintraege) {
     kontoStatus.set(k.e.id, { art: "offen", O }); kontoOffen.push(O);
   }
   kontoOffen.sort((a, b) => a.datum.localeCompare(b.datum) || a.e.zeit - b.e.zeit);
+  for (const P of livPseudo) { const L = P.livraison; P.bezahlt = L.vorbezahlt; P.wie = [...L.vorWie]; P.wart = L.vorWart; P.offen = runde(Math.max(0, P.betrag - P.bezahlt)); }
   let offen = 0;
   const kaeufer = new Map();
   for (const v of vk.values()) {
@@ -779,7 +791,7 @@ function rechne(eintraege) {
   return {
     reserviert, bedarf, vomLager, fuerAndere, trinkgeld, kontoAbgaben, kontoStatus, kontoOffen, kasseNach, zbest, wartend, cfg, basisSorten, geloescht, liste, aktiv, storniert, nachId, bestand, halter, sorten, sortenNamen, personen,
     verkaeufe: [...vk.values()],
-    rechnungen: [...vk.values()].filter(v => v.rech).sort((a, b) => a.rech.nr.localeCompare(b.rech.nr)),
+    rechZiel, rechnungen: [...vk.values(), ...livPseudo].filter(v => v.rech).sort((a, b) => a.rech.nr.localeCompare(b.rech.nr)),
     altVerkaeufe: altVk,
     vkNachId: vk,
     livraisons: [...liv.values()].sort((a, b) => a.datum.localeCompare(b.datum) || ordnung(a, b)),
@@ -1030,7 +1042,7 @@ function rechnungZeilen(Z, v) {
   });
 }
 /* Präis nodréiglech (vom Nutzer, 02.12.2026): nëmme solang net (ganz) bezuelt */
-const preisAenderbar = v => !!v && !v.alt && v.offen > 0;
+const preisAenderbar = v => !!v && !v.alt && !v.istLiv && v.offen > 0; /* geplante Bestellung: Preis über ✎ Änneren */
 const preisMit = (v, preise) => { const posten = v.posten.map((p, i) => ({ sorte: p.sorte, n: p.n, preis: runde(preise[i]) }));
   const ware = runde(posten.reduce((a, p) => a + p.n * p.preis, 0)); return { ...v, posten, ware, betrag: runde(ware + (v.betrag - v.ware)) }; };
 /* null = OK; {fehler} = net erlaabt; {frage} = nofroen */
@@ -1422,7 +1434,7 @@ function buchDaten(Z, F) {
   const rn = new Map(), rnAktiv = new Map();
   for (const e of Z.liste) if (e.art === "rechnung" && e.nr) { rn.set(e.nr, e); if (!Z.storniert.has(e.id)) rnAktiv.set(e.nr, e); }
   const rechnungen = [...rn.keys()].map(nr => {
-    const e = rnAktiv.get(nr) || rn.get(nr), v = Z.vkNachId.get(e.ref), roh = v || Z.nachId.get(e.ref) || {};
+    const e = rnAktiv.get(nr) || rn.get(nr), v = (Z.rechZiel && Z.rechZiel.get(e.ref)) || Z.vkNachId.get(e.ref), roh = v || Z.nachId.get(e.ref) || {};
     const storniert = !v || !rnAktiv.has(nr) || !v.rech || v.rech.nr !== nr;
     const fr = runde((e.frei || []).reduce((a, f) => a + f.n * f.preis, 0));
     return { nr, datum: e.datum, e, v: storniert ? null : v, vRoh: v || null, storniert, kunde: v ? v.kaeufer : roh.kaeufer || "?", posten: roh.posten || [],
@@ -2426,7 +2438,7 @@ function aufGehe(z) {
   const [typ, id] = z.split(/:(.*)/s);
   if (typ === "sync") { SYNC_AUF = true; render(); window.scrollTo(0, 0); return; }
   if (typ === "konto") { if (!BUCH) BUCH = buchStart(); BUCH.sicht = "konto"; BUCH_MELD = ""; TAB = "buch"; render(); window.scrollTo(0, 0); return; }
-  if (typ === "rech") { const v = Z.vkNachId.get(id); if (v && v.rech) rechnungZeigen(id); else rechnungOeffnen(id); return; }
+  if (typ === "rech") { const v = rzGet(id); if (v && v.rech) rechnungZeigen(id); else rechnungOeffnen(id); return; }
   if (typ === "termin") {
     const t = Z.termine.find(x => x.tid === id); if (!t) return;
     TAB = "kalender"; KAL_BEREICH = "kalender"; KALFORM = null; KAL_FILTER.clear(); KAL_AUF.add(id); if (t.datum < heuteLux()) KAL_SICHT = "alles";
@@ -2600,7 +2612,7 @@ function renderLListe() {
         : L.vorbezahlt > 0 ? `<button class="chip warn lvor" data-lvor="${esc(L.lid)}">${euro(L.vorbezahlt)} Acompte${L.vorWie.length ? " · " + esc(L.vorWie.map(w => ZAHLARTEN[w]).join(", ")) : ""} — ${euro(runde(L.betrag - L.vorbezahlt - wartSumme(L.vorWart)))} op ›</button>`
         : wartSumme(L.vorWart) >= runde(L.betrag - L.vorbezahlt) && L.vorWart.length ? "" /* ganz als Überweisung angekündigt: nur der 🏦-Hinweis */
         : `<button class="chip lvor nb" data-lvor="${esc(L.lid)}">💶 Nach net bezuelt ›</button>`) : ""}
-      ${!v && L.rechnung ? `<span class="chip rgef">🧾 Rechnung nach net geschéckt</span>` : ""}
+      ${!v && L.rechnung ? (L.rechP && L.rechP.rech ? rechChip(L.rechP) : `<button class="chip rgef" data-rech="${esc(L.lid)}">🧾 Rechnung nach net geschéckt ›</button>`) : ""}
       ${!v ? L.vorWart.map(wartHtml).join("") : ""}
       ${L.anlass || L.notiz ? `<div class="hinweis" style="margin-top:4px">${esc([L.anlass, L.notiz].filter(Boolean).join(" · "))}</div>` : ""}
       ${status}<div class="knopfe ${!v ? "einz" : ""}">${knoepfe}</div>
@@ -3072,10 +3084,11 @@ function adresseTeile(text) {
   return { adresse: z.slice(0, -1).join("\n"), ort: z[z.length - 1] };
 }
 let RFORM = null;
+const rzGet = id => (Z.rechZiel && Z.rechZiel.get(id)) || Z.vkNachId.get(id); /* Verkauf oder geplante Bestellung (lid) */
 function rechnungOeffnen(vid) {
-  const v = Z.vkNachId.get(vid); if (!v) return;
+  const v = rzGet(vid); if (!v) return;
   const K = v.kid ? Z.kunden.find(k => k.kid === v.kid) : null, r = v.rech;
-  RFORM = { vid, nr: r ? r.nr : "", datum: r ? r.datum : heuteLux(), liefer: (r && r.liefer) || tagVon(v.zeit), kid: K ? K.kid : "",
+  RFORM = { vid, nr: r ? r.nr : "", datum: r ? r.datum : heuteLux(), liefer: (r && r.liefer) || (v.istLiv ? v.livraison.datum : tagVon(v.zeit)), kid: K ? K.kid : "",
     adresse: r ? r.adresse : (K ? rechnungsAdresse(K) : [v.kaeufer]).join("\n"),
     anlass: r ? r.anlass : (v.livraison && v.livraison.anlass) || "", mail: r ? r.mail : (K && K.mail) || "", tel: r ? r.tel : (K && K.tel) || "",
     frei: r ? r.frei.map(f => ({ n: String(f.n), txt: f.txt, preis: zahlText(f.preis) })) : [], kunde: false, laeuft: false,
@@ -3116,7 +3129,7 @@ function rFreiHtml() {
 }
 function rechnungRender() {
   const box = $("#rechWahl"), karte = $("#rechKarte"), F = RFORM;
-  const v = F && Z.vkNachId.get(F.vid);
+  const v = F && rzGet(F.vid);
   if (!v) { box.classList.add("versteckt"); RFORM = null; document.body.style.overflow = ""; return; }
   const K = F.kid ? Z.kunden.find(k => k.kid === F.kid) : null, r = v.rech, L = v.livraison;
   karte.innerHTML = `<h2>🧾 Rechnung · ${esc(v.kaeufer)}</h2>
@@ -3145,13 +3158,13 @@ function rechnungRender() {
   feld("rAdr", "adresse"); feld("rMail", "mail"); feld("rLiefer", "liefer"); feld("rTel", "tel"); feld("rAnlass", "anlass");
   $("#rKunde").onchange = e => { F.kunde = e.target.checked; };
   const freiBinden = () => {
-    karte.querySelectorAll("[data-rf]").forEach(el => el.oninput = () => { F.frei[+el.dataset.i][el.dataset.rf] = el.value; $("#rSumme").innerHTML = rSummeHtml(Z.vkNachId.get(F.vid) || v); });
+    karte.querySelectorAll("[data-rf]").forEach(el => el.oninput = () => { F.frei[+el.dataset.i][el.dataset.rf] = el.value; $("#rSumme").innerHTML = rSummeHtml(rzGet(F.vid) || v); });
     karte.querySelectorAll("[data-rfweg]").forEach(b => b.onclick = () => { F.frei.splice(+b.dataset.rfweg, 1); $("#rFrei").innerHTML = rFreiHtml(); freiBinden(); $("#rSumme").innerHTML = rSummeHtml(v); });
   };
   freiBinden();
   karte.querySelectorAll("[data-rpr]").forEach(el => el.oninput = () => { F.preise[+el.dataset.rpr] = el.value;
     const x = zahlAus(el.value), p = v.posten[+el.dataset.rpr]; karte.querySelector(`[data-rprt="${el.dataset.rpr}"]`).textContent = x == null || x < 0 ? "–" : euro(runde(p.n * x));
-    $("#rSumme").innerHTML = rSummeHtml(Z.vkNachId.get(F.vid) || v); });
+    $("#rSumme").innerHTML = rSummeHtml(rzGet(F.vid) || v); });
   $("#rPlus").onclick = () => { F.frei.push({ n: "1", txt: "", preis: "" }); $("#rFrei").innerHTML = rFreiHtml(); freiBinden();
     const ins = karte.querySelectorAll('[data-rf="txt"]'); if (ins.length) ins[ins.length - 1].focus(); };
   karte.querySelectorAll("[data-kop]").forEach(b => b.onclick = async () => {
@@ -3174,7 +3187,7 @@ async function rechnungFertig() {
   const F = RFORM; if (!F || F.laeuft) return;
   const meld = (t, art = "fehler") => { $("#rMeld").innerHTML = t ? `<div class="meldung ${art}">${esc(t)}</div>` : ""; };
   const fr = rFreiLesen(); if (fr.fehler) return meld(fr.fehler);
-  const v0 = Z.vkNachId.get(F.vid); if (!v0) return meld("Dëse Verkaf gëtt et net méi.");
+  const v0 = rzGet(F.vid); if (!v0) return meld("Dëse Verkaf gëtt et net méi.");
   const vv = rPreisV(v0); if (!vv) return meld("All Präisser mussen eng Zuel sinn (0 oder méi).");
   const preisNeu = F.preise && (vv.ware !== runde(v0.ware) || vv.posten.some((p, i) => p.preis !== runde(rechnungZeilen(Z, v0)[i].preis))) ? preisEintrag(v0, vv) : null;
   if (preisNeu) { const pr = preisPruef(v0, runde(vv.ware + fr.frei.reduce((a, f) => a + f.n * f.preis, 0))); if (pr && pr.fehler) return meld(pr.fehler); if (pr && pr.frage && !confirm(pr.frage)) return; }
@@ -3194,7 +3207,7 @@ async function rechnungFertig() {
       meld("⏳ Rechnungsnummer gëtt geholl …", "ok");
       if (!(await frischAbgleichen())) return meld("Fir eng nei Rechnungsnummer muss den Handy online sinn (sou gëtt keng Nummer duebel vergi). Probéier et nach eng Kéier, wann d'Internet do ass.");
     }
-    let v = Z.vkNachId.get(F.vid); if (!v) return meld("Dëse Verkaf gëtt et net méi.");
+    let v = rzGet(F.vid); if (!v) return meld("Dëse Verkaf gëtt et net méi.");
     if (!F.nr && v.rech) F.nr = v.rech.nr; // ein anderes Handy war schneller: dieselbe Rechnung, keine zweite Nummer
     const nr = F.nr || naechsteNr(Z, F.datum);
     const liefer = /^\d{4}-\d{2}-\d{2}$/.test(F.liefer || "") ? F.liefer : tagVon(v.zeit);
@@ -3211,7 +3224,7 @@ async function rechnungFertig() {
         ...(v.kf && Object.keys(v.kf).length ? { firma: "", name: "", vorname: "", ...v.kf } : { firma: "", name: v.kaeufer, vorname: "" }), notiz: "", adresse: t.adresse, ort: t.ort, mail, tel });
     }
     if (neu.length) eintragen(neu);
-    v = Z.vkNachId.get(F.vid);
+    v = rzGet(F.vid);
     const R = rechnungDaten(Z, v, e);
     const daten = rechnungPdf(jsPDF, R, B).output("arraybuffer");
     const name = rechnungDateiname(v, nr);
@@ -3239,7 +3252,7 @@ const rechNachKnopf = v => !v.rechnungWunsch && !v.rechnungGemacht ? `<button cl
 // Kopf über dem PDF: Mail wird beim Deelen kopiert; Änneren; ohne Teilen verschickt (z. B. ausgedruckt)
 function rechInfo(D) {
   const el = $("#ansichtInfo"); if (!el) return;
-  const v = D && D.rech && Z.vkNachId.get(D.rech.vid);
+  const v = D && D.rech && rzGet(D.rech.vid);
   el.classList.toggle("versteckt", !v);
   if (!v) { el.innerHTML = ""; return; }
   el.innerHTML = `<div><b>Facture ${esc(v.rech ? v.rech.nr : "")}</b> · ${euro(v.betrag)}${v.offen > 0 && v.bezahlt > 0 ? ` · Rescht ${euro(v.offen)}` : v.offen <= 0 ? " · ✓ bezuelt" : ""}
@@ -3256,7 +3269,7 @@ function rechInfo(D) {
 }
 // Gespeicherte Rechnung wieder als PDF (ohne neuen Eintrag)
 async function rechnungZeigen(vid) {
-  const v = Z.vkNachId.get(vid); if (!v || !v.rech) return rechnungOeffnen(vid);
+  const v = rzGet(vid); if (!v || !v.rech) return rechnungOeffnen(vid);
   try {
     const [jsPDF, B] = await Promise.all([jspdfLaden(), rechnungBilder()]);
     const R = rechnungDaten(Z, v, v.rech), name = rechnungDateiname(v, v.rech.nr);
@@ -3606,7 +3619,7 @@ $("#ansichtTeilen").onclick = async () => {
   let letzter = null;
   // Rechnung: geteilt = verschickt. Die Mail wird NICHT von selbst kopiert (vom Nutzer, 20.11.: wer vorher die Telefonnummer
   // kopiert hat, will sie behalten) — dafür die Knöpfe „📋“ im Kopf
-  const geteilt = () => { const v = D.rech && Z.vkNachId.get(D.rech.vid); if (v && v.rech && !v.rech.verschickt) { eintragen([{ art: "rversand", ref: v.id }]); rechInfo(D); } };
+  const geteilt = () => { const v = D.rech && rzGet(D.rech.vid); if (v && v.rech && !v.rech.verschickt) { eintragen([{ art: "rversand", ref: v.id }]); rechInfo(D); } };
   if (navigator.share) for (const f of teilbareFassungen(datei)) {
     if (navigator.canShare && !navigator.canShare({ files: [f] })) { letzter = "canShare: nee (" + (f.type || "ouni Typ") + ")"; continue; }
     try { await navigator.share({ files: [f] }); geteilt(); return; }

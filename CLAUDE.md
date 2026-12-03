@@ -342,6 +342,13 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   genau gleich, sonst ignoriert) → `v.betrag`/`v.posten`/Umsatz, `v.preisAlt`. Neuer Betrag (inkl. freier Positionen) **nie unter dem schon Bezahlten**
   (`preisPruef`: Meldung „Et ass schonn X € bezuelt“); liegt eine angekündigte Überweisung über dem neuen Rest → Rückfrage. Verlauf „💶 Präis geännert: …
   18 € → 12 €“ (löschbar = alter Preis), Buchhaltung „Ännerungen“. Bezahlt: im Rechnungsfenster nur lesen. Gelieferte Karte zeigt Betrag/Biere des Verkaufs.
+  **Rechnung vor der Lieferung** (vom Nutzer, 03.12.2026, Fassung a: „damit man sie mitgeben kann“; Vorschlag „gestrichelten Chip antippbar machen“
+  vom Nutzer): an der geplanten Bestellung mit Haken ist **„🧾 Rechnung nach net geschéckt ›“ ein Knopf** (`data-rech` = lid) → dasselbe Rechnungsfenster,
+  „Livraison du“ = geplantes Datum, Preise nur über ✎ Änneren (im Fenster nur lesen). `rechne` baut für geplante Bestellungen ein Rechnungs-Ziel
+  (`L.rechP`, Pseudo-Verkauf mit `istLiv`, bezahlt = Vorauszahlung, `zahlTage`) und `Z.rechZiel` (Verkauf-id → Verkauf, lid → Verkauf bzw. Pseudo);
+  Eintrag `rechnung` mit **ref = lid**. Danach zeigt die Karte den Nummern-Chip; Bestellung ändern behält die Rechnung (lid), das PDF zeigt beim neuen
+  Öffnen die neuen Werte; **beim Liefern hängt dieselbe Rechnung (gleiche Nummer) am Verkauf** — kein zweites „Rechnung maachen“. Rechnungs-Code und
+  Buchhaltung suchen über `rzGet`/`Z.rechZiel`. Gelöschte Bestellung = Rechnung „storniert“ in der Buchhaltung.
   **Zahltag auf der Rechnung** (vom Nutzer, 02.12.2026, Fassung b): „Déjà payé le 28.11.2026 (…)“ bzw. „Montant déjà réglé le … — merci !“, mehrere
   Tage „les … et …“ (`bezahltAm`, `v.zahlTage` aus `rechne`: Zahltag `datum` bzw. Eintragstag, bei Überweisung der Tag aus „✓ Ukomm“).
 - **Buchhaltung** (vom Nutzer, 20.–22.11.2026, Entwurf als Bild gezeigt, „passt“; Fassung 22.11. a): Zahnrad ⚙️ → „📒 Buchhaltung“
