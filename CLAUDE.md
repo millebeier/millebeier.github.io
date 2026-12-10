@@ -348,7 +348,8 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   (`L.rechP`, Pseudo-Verkauf mit `istLiv`, bezahlt = Vorauszahlung, `zahlTage`) und `Z.rechZiel` (Verkauf-id → Verkauf, lid → Verkauf bzw. Pseudo);
   Eintrag `rechnung` mit **ref = lid**. Danach zeigt die Karte den Nummern-Chip; Bestellung ändern behält die Rechnung (lid), das PDF zeigt beim neuen
   Öffnen die neuen Werte; **beim Liefern hängt dieselbe Rechnung (gleiche Nummer) am Verkauf** — kein zweites „Rechnung maachen“. Rechnungs-Code und
-  Buchhaltung suchen über `rzGet`/`Z.rechZiel`. Gelöschte Bestellung = Rechnung „storniert“ in der Buchhaltung.
+  Buchhaltung suchen über `rzGet`/`Z.rechZiel`. Gelöschte Bestellung = Rechnung „storniert“ in der Buchhaltung. Verlauf-Texte (`beschreibe` rechnung/rversand/zbest) suchen
+  ebenso über `Z.rechZiel` und nehmen `kaeufer || kunde` (Fassung 10.12. b, vom Nutzer gemeldet: „gemaach: undefined“).
   **Zahltag auf der Rechnung** (vom Nutzer, 02.12.2026, Fassung b): „Déjà payé le 28.11.2026 (…)“ bzw. „Montant déjà réglé le … — merci !“, mehrere
   Tage „les … et …“ (`bezahltAm`, `v.zahlTage` aus `rechne`: Zahltag `datum` bzw. Eintragstag, bei Überweisung der Tag aus „✓ Ukomm“).
 - **Buchhaltung** (vom Nutzer, 20.–22.11.2026, Entwurf als Bild gezeigt, „passt“; Fassung 22.11. a): Zahnrad ⚙️ → „📒 Buchhaltung“

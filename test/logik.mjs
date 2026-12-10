@@ -519,6 +519,8 @@ ist("CSV Zeilen", c.trim().split("\r\n").length, 4);
   Y = L.rechne([...basis, l1, vz, r1, E("storno", { ref: l1.id }), l2, v]);
   const vv = Y.verkaeufe[0];
   ist("geliefert: dieselbe Rechnung am Verkauf, keine offene „Rechnung maachen“", [vv.rech && vv.rech.nr, vv.rechnungGemacht, Y.rechnungen.length, vv.bezahlt], ["2026-050", true, 1, 10]);
+  ist("Verlauf: Rechnung an Bestellung nennt den Client (nicht „undefined“)", L.beschreibe(r1, Y), "🧾 Rechnung 2026-050 gemaach: Amicale · 45 €");
+  ist("Verlauf: auch wenn die Bestellung gelöscht ist", L.beschreibe(r1, L.rechne([...basis, l1, r1, E("storno", { ref: l1.id })])), "🧾 Rechnung 2026-050 gemaach: Amicale · 36 €");
   ist("Buchhaltung: Rechnung nicht storniert", L.buchDaten(Y, { von: "2026-01-01", bis: "2026-12-31", bier: "", wie: "", verk: "", kunde: "", status: "" }).rechnungen.map(r => [r.nr, r.storniert]), [["2026-050", false]]);
 }
 // Op den Konto (vom Nutzer, 30.11.2026): WERO/Bar, ab dem Stichtag (30.11.2026) eingetragen, bei dem, der einträgt, bis zur Weitergabe

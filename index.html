@@ -445,7 +445,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "10.12.2026 a";
+const FASSUNG = "10.12.2026 b";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -872,15 +872,17 @@ function beschreibe(e, Z) {
     }
     case "livraison": return `🚚 Bestellung geplangt: ${((Z && Z.livraisons && Z.livraisons.find(L => L.id === e.id)) || e).kunde}, ${postenText(e.posten)}, ${datumKurz(e.datum)} · ${euro(e.betrag)}`;
     case "rechnung": {
-      const v = Z && ((Z.vkNachId && Z.vkNachId.get(e.ref)) || Z.nachId.get(e.ref));
-      if (!e.nr) return "🧾 Rechnung gemaach" + (v ? `: ${v.kaeufer}` : "");
+      /* ref = Verkauf oder (Rechnung vor der Lieferung) lid der Bestellung — Name dann aus `kunde` (vorher stand „undefined“, vom Nutzer gemeldet 10.12.) */
+      const v = Z && ((Z.rechZiel && Z.rechZiel.get(e.ref)) || (Z.vkNachId && Z.vkNachId.get(e.ref)) || (Z.nachId && Z.nachId.get(e.ref)));
+      const wer = v ? v.kaeufer || v.kunde || "?" : "";
+      if (!e.nr) return "🧾 Rechnung gemaach" + (v ? `: ${wer}` : "");
       const fr = (e.frei || []).reduce((a, f) => a + f.n * f.preis, 0);
       const alt = Z && Z.liste && Z.liste.some(x => x.art === "rechnung" && x.nr === e.nr && x.zeit < e.zeit);
-      return `🧾 Rechnung ${e.nr} ${alt ? "geännert" : "gemaach"}` + (v ? `: ${v.kaeufer} · ${euro((v.ware != null ? v.ware : v.betrag) + fr)}` : "");
+      return `🧾 Rechnung ${e.nr} ${alt ? "geännert" : "gemaach"}` + (v ? `: ${wer} · ${euro((v.ware != null ? v.ware : v.betrag) + fr)}` : "");
     }
     case "zbest": { const z = Z && Z.nachId.get(e.ref), v = z && Z.nachId.get(z.ref);
-      return `✓ Iwwerweisung ukomm${z ? ": " + euro(z.betrag) : ""}${e.datum ? " den " + datumKurz(e.datum) : ""}` + (v && v.kaeufer ? ` · ${v.kaeufer}` : ""); }
-    case "rversand": { const v = Z && Z.vkNachId && Z.vkNachId.get(e.ref);
+      return `✓ Iwwerweisung ukomm${z ? ": " + euro(z.betrag) : ""}${e.datum ? " den " + datumKurz(e.datum) : ""}` + (v && (v.kaeufer || v.kunde) ? ` · ${v.kaeufer || v.kunde}` : ""); }
+    case "rversand": { const v = Z && ((Z.rechZiel && Z.rechZiel.get(e.ref)) || (Z.vkNachId && Z.vkNachId.get(e.ref)));
       return `📨 Rechnung ${v && v.rech ? v.rech.nr + " " : ""}verschéckt` + (v ? `: ${v.kaeufer}` : ""); }
     case "bier": return `🍺 Béier: ${e.name}` + [e.stil, e.alk != null ? String(e.alk).replace(".", ",") + " %" : "", euro(e.preis), e.braudatum ? "gebraut " + datumKurz(e.braudatum) : ""].filter(Boolean).map(x => " · " + x).join("");
     case "bierstatus": return { archiv: "📦 Archivéiert: ", aktiv: "↩️ Aus dem Archiv zréck: ", weg: "✕ Béier geläscht: " }[e.status] + bierText(e.name);
