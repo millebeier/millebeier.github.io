@@ -350,6 +350,9 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
   Öffnen die neuen Werte; **beim Liefern hängt dieselbe Rechnung (gleiche Nummer) am Verkauf** — kein zweites „Rechnung maachen“. Rechnungs-Code und
   Buchhaltung suchen über `rzGet`/`Z.rechZiel`. Gelöschte Bestellung = Rechnung „storniert“ in der Buchhaltung. Verlauf-Texte (`beschreibe` rechnung/rversand/zbest) suchen
   ebenso über `Z.rechZiel` und nehmen `kaeufer || kunde` (Fassung 10.12. b, vom Nutzer gemeldet: „gemaach: undefined“).
+  **Vermerk für die Überweisung änderbar** (vom Nutzer, 10.12.2026, Fassung c: Bestellung ging an eine andere Adresse, im Vermerk stand der erste
+  Client): im Rechnungsfenster Feld „Vermierk fir d'Iwwerweisung“ mit festem „Facture <Nr> –“ davor (`#rVermerk`, `.rverm`), vorbelegt mit dem Client;
+  gespeichert als `rechnung.vermerk` nur wenn anders als der Client; PDF-Zeile „avec la mention …“ nimmt `kurzName` = Vermerk. Ändern behält die Nummer.
   **Zahltag auf der Rechnung** (vom Nutzer, 02.12.2026, Fassung b): „Déjà payé le 28.11.2026 (…)“ bzw. „Montant déjà réglé le … — merci !“, mehrere
   Tage „les … et …“ (`bezahltAm`, `v.zahlTage` aus `rechne`: Zahltag `datum` bzw. Eintragstag, bei Überweisung der Tag aus „✓ Ukomm“).
 - **Buchhaltung** (vom Nutzer, 20.–22.11.2026, Entwurf als Bild gezeigt, „passt“; Fassung 22.11. a): Zahnrad ⚙️ → „📒 Buchhaltung“

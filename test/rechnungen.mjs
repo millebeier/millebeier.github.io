@@ -248,6 +248,19 @@ await A.fill('#rechKarte [data-rpr="0"]', "2"); await A.dispatchEvent('#rechKart
 ist("Total rechnet mit: 12 €", await A.locator("#rSumme").innerText(), t => t.includes("12 €"));
 await A.click("#rOk"); await warte(2500);
 ist("Verkauf jetzt 12 €, PDF mit 2,00 und 12,00", [await A.evaluate(id => Z.vkNachId.get(id).betrag, rr), await pdfText(A)], ([b, pdf]) => b === 12 && pdf.includes("12,00") && pdf.includes("2,00"));
+{ /* Vermerk für die Überweisung änderbar (vom Nutzer, 10.12.2026: Bestellung ging an eine andere Adresse) */
+  await A.click("#ansichtZu"); await warte(200);
+  await A.evaluate(id => rechnungOeffnen(id), rr); await warte(300);
+  ist("Vermerk-Feld: Nummer davor, vorbelegt mit dem Client", [await A.locator(".rverm span").innerText(), await A.inputValue("#rVermerk")], ([s, w]) => /Facture \d{4}-\d{3}/.test(s) && w === "Rech Rita");
+  await A.fill("#rVermerk", "Maison Relais Uert"); await A.dispatchEvent("#rVermerk", "input");
+  await A.click("#rOk"); await warte(2500);
+  const nr = await A.evaluate(id => Z.vkNachId.get(id).rech.nr, rr);
+  ist("PDF: neuer Vermerk, Nummer bleibt", [(await pdfText(A)).includes(`Facture ${nr} – Maison Relais Uert`), await A.evaluate(id => Z.vkNachId.get(id).rech.vermerk, rr)], [true, "Maison Relais Uert"]);
+  await A.click("#ansichtZu"); await warte(200);
+  await A.evaluate(id => rechnungOeffnen(id), rr); await warte(300);
+  ist("wieder geöffnet: Vermerk bleibt", await A.inputValue("#rVermerk"), "Maison Relais Uert");
+  await A.click("#rZu"); await warte(200);
+  await A.evaluate(id => rechnungZeigen(id), rr); await warte(2000); }
 ist("Verlauf: Präis geännert 18 € → 12 €", await A.evaluate(() => beschreibe(Z.liste.filter(e => e.art === "preis").pop(), Z)), x => x.includes("Präis geännert") && x.includes("18 € → 12 €"));
 await A.click("#ansichtZu"); await warte(200);
 // bezahlt → im Fenster nur lesen

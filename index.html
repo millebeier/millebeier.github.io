@@ -330,6 +330,7 @@ textarea{width:100%;font:16px/1.4 inherit;padding:10px;border-radius:10px;border
 #zahlWahl .card{width:100%;max-width:520px;margin:0}
 #kontoWahl{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 #kontoWahl .card{width:100%;max-width:520px;margin:0;max-height:90vh;overflow:auto}
+.rverm{display:flex;align-items:center;gap:6px}.rverm span{white-space:nowrap;color:var(--muted);font-size:14px}.rverm input{flex:1;min-width:0}
 .rpos input.rpreis{width:100%;padding:5px 6px;text-align:right;font-size:15px;border-style:dashed;border-color:var(--gelb)}
 .kzl{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer} .kzl input{width:24px;height:24px;min-height:0;accent-color:#2e9b4b;flex:none;appearance:auto;-webkit-appearance:checkbox;padding:0;margin:0;border:0;background:none} .kzl span{flex:1}
 .ksum{display:flex;justify-content:space-between;margin:12px 0;font-size:18px} #kontoText{font-size:14px}
@@ -445,7 +446,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "10.12.2026 b";
+const FASSUNG = "10.12.2026 c";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -512,7 +513,7 @@ function gueltig(e) {
         (e.vorher === undefined || (typeof e.vorher === "string" && e.vorher.length <= 80));
     case "rechnung": // ohne nr = alter Haken „Rechnung gemaach“; mit nr = echte Rechnung (Fassung 20.11. b), je ref gilt die neueste
       return typeof e.ref === "string" && (e.nr === undefined || (typeof e.nr === "string" && /^\d{4}-\d{3,4}$/.test(e.nr) && optDatum(e.datum) && !!e.datum &&
-        optText(e.adresse, 400) && optText(e.anlass, 120) && optDatum(e.liefer) && optText(e.mail, 120) && optText(e.tel, 40) &&
+        optText(e.adresse, 400) && optText(e.anlass, 120) && optText(e.vermerk, 80) && optDatum(e.liefer) && optText(e.mail, 120) && optText(e.tel, 40) &&
         (e.frei === undefined || (Array.isArray(e.frei) && e.frei.length <= 12 && e.frei.every(f => f && text(f.txt, 120) && ganz(f.n) && geld(f.preis))))));
     case "rversand": return typeof e.ref === "string";
     case "zbest": return typeof e.ref === "string" && optDatum(e.datum); // Überweisung angekommen (ref = zahlung mit wart), datum = Tag laut Kontoauszug // Rechnung verschickt (geteilt), ref = Verkauf
@@ -697,7 +698,7 @@ function rechne(eintraege) {
   for (const e of aktiv) if (e.art === "rechnung" && rechZiel.has(e.ref)) {
     const v = rechZiel.get(e.ref); v.rechnungGemacht = true;
     if (e.nr) v.rech = { id: e.id, nr: e.nr, datum: e.datum, liefer: e.liefer || "", adresse: e.adresse || "", anlass: e.anlass || "", mail: e.mail || "", tel: e.tel || "",
-      frei: (e.frei || []).map(f => ({ ...f })), zeit: e.zeit, durch: e.durch, erst: v.rech ? v.rech.erst : e.zeit, erstDurch: v.rech ? v.rech.erstDurch : e.durch, verschickt: null };
+      vermerk: e.vermerk || "", frei: (e.frei || []).map(f => ({ ...f })), zeit: e.zeit, durch: e.durch, erst: v.rech ? v.rech.erst : e.zeit, erstDurch: v.rech ? v.rech.erstDurch : e.durch, verschickt: null };
   }
   for (const e of aktiv) if (e.art === "rversand" && rechZiel.has(e.ref) && rechZiel.get(e.ref).rech) { const r = rechZiel.get(e.ref).rech; if (!r.verschickt) { r.verschickt = e.zeit; r.verschicktDurch = e.durch; } }
   for (const v of [...vk.values(), ...livPseudo]) if (v.rech) {
@@ -1067,7 +1068,7 @@ function rechnungDaten(Z, v, F) {
     /* echter Tag der Lieferung bzw. des Verkaufs (vom Nutzer, 20.11.: am 19. geliefert, geplant war der 20.) — im Fenster änderbar */
     lieferLabel: L ? "Livraison du" : "Date de vente", lieferText: datumLang(F.liefer || tagVon(v.zeit)),
     adresse: String(F.adresse || "").split("\n").map(x => x.trim()).filter(Boolean), anlass: (F.anlass || "").trim(),
-    zeilen, total, bezahlt, rest, bezahltText: `Déjà payé${bezahltAm(v)}${wie}${rest > 0 ? " — acompte" : ""}`, bezahltAm: bezahltAm(v), kurzName: v.kaeufer };
+    zeilen, total, bezahlt, rest, bezahltText: `Déjà payé${bezahltAm(v)}${wie}${rest > 0 ? " — acompte" : ""}`, bezahltAm: bezahltAm(v), kurzName: String(F.vermerk || "").trim() || v.kaeufer }; /* Vermerk änderbar (vom Nutzer, 10.12.2026) */
 }
 /* „ le 28.11.2026“ bzw. „ les 20.11.2026 et 28.11.2026“ — Tage der Zahlungen (vom Nutzer, 02.12.2026) */
 const bezahltAm = v => { const d = [...new Set(v.zahlTage || [])].sort().map(datumLang); return !d.length ? "" : d.length === 1 ? ` le ${d[0]}` : ` les ${d.slice(0, -1).join(", ")} et ${d[d.length - 1]}`; };
@@ -3102,6 +3103,7 @@ function rechnungOeffnen(vid) {
   const K = v.kid ? Z.kunden.find(k => k.kid === v.kid) : null, r = v.rech;
   RFORM = { vid, nr: r ? r.nr : "", datum: r ? r.datum : heuteLux(), liefer: (r && r.liefer) || (v.istLiv ? v.livraison.datum : tagVon(v.zeit)), kid: K ? K.kid : "",
     adresse: r ? r.adresse : (K ? rechnungsAdresse(K) : [v.kaeufer]).join("\n"),
+    vermerk: (r && r.vermerk) || v.kaeufer,
     anlass: r ? r.anlass : (v.livraison && v.livraison.anlass) || "", mail: r ? r.mail : (K && K.mail) || "", tel: r ? r.tel : (K && K.tel) || "",
     frei: r ? r.frei.map(f => ({ n: String(f.n), txt: f.txt, preis: zahlText(f.preis) })) : [], kunde: false, laeuft: false,
     /* Präisser am Fënster änneren, solang net bezuelt (vom Nutzer, 02.12.2026) */
@@ -3155,6 +3157,8 @@ function rechnungRender() {
     <div class="kont"><input id="rMail" type="email" inputmode="email" autocapitalize="off" value="${esc(F.mail)}" placeholder="fir d'Mail"><button class="kop" data-kop="rMail">📋 Kopéieren</button></div>
     <label for="rTel">Telefon</label>
     <div class="kont"><input id="rTel" type="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="fir WhatsApp"><button class="kop" data-kop="rTel">📋 Kopéieren</button></div>
+    <label for="rVermerk">Vermierk fir d'Iwwerweisung</label>
+    <div class="rverm"><span>Facture ${esc(F.nr || "…")} –</span><input id="rVermerk" value="${esc(F.vermerk)}" maxlength="80" placeholder="${esc(v.kaeufer)}"></div>
     <label for="rAnlass">Anlass (fräiwëlleg)</label><input id="rAnlass" value="${esc(F.anlass)}" maxlength="120" placeholder="z. B. Journée Patrimoine">
     <label>Positiounen</label>
     ${rechnungZeilen(Z, v).map((z, i) => `<div class="rpos"><span>${esc(z.menge)}</span><span>${esc(z.txt)}</span><span class="z">${F.preise ? `<input class="rpreis" data-rpr="${i}" inputmode="decimal" value="${esc(F.preise[i])}" aria-label="Präis pro Stéck">` : esc(zahlText(z.preis.toFixed(2)))}</span><span class="z" data-rprt="${i}">${euro(z.total)}</span></div>`).join("")}
@@ -3167,7 +3171,7 @@ function rechnungRender() {
     <button class="haupt grau" id="rZu">Ofbriechen</button>`;
   box.classList.remove("versteckt"); document.body.style.overflow = "hidden";
   const feld = (id, k) => { const el = $("#" + id); el.oninput = () => { F[k] = el.value; }; };
-  feld("rAdr", "adresse"); feld("rMail", "mail"); feld("rLiefer", "liefer"); feld("rTel", "tel"); feld("rAnlass", "anlass");
+  feld("rAdr", "adresse"); feld("rMail", "mail"); feld("rLiefer", "liefer"); feld("rTel", "tel"); feld("rAnlass", "anlass"); feld("rVermerk", "vermerk");
   $("#rKunde").onchange = e => { F.kunde = e.target.checked; };
   const freiBinden = () => {
     karte.querySelectorAll("[data-rf]").forEach(el => el.oninput = () => { F.frei[+el.dataset.i][el.dataset.rf] = el.value; $("#rSumme").innerHTML = rSummeHtml(rzGet(F.vid) || v); });
@@ -3223,8 +3227,9 @@ async function rechnungFertig() {
     if (!F.nr && v.rech) F.nr = v.rech.nr; // ein anderes Handy war schneller: dieselbe Rechnung, keine zweite Nummer
     const nr = F.nr || naechsteNr(Z, F.datum);
     const liefer = /^\d{4}-\d{2}-\d{2}$/.test(F.liefer || "") ? F.liefer : tagVon(v.zeit);
-    const e = { art: "rechnung", ref: v.id, nr, datum: F.datum, liefer, adresse, anlass: String(F.anlass || "").trim(), mail, tel, frei: fr.frei };
-    const r = v.rech, gleich = r && (r.liefer || tagVon(v.zeit)) === e.liefer && r.adresse === e.adresse && r.anlass === e.anlass && r.mail === e.mail && r.tel === e.tel && JSON.stringify(r.frei) === JSON.stringify(e.frei);
+    const verm = String(F.vermerk || "").trim().slice(0, 80);
+    const e = { art: "rechnung", ref: v.id, nr, datum: F.datum, liefer, adresse, anlass: String(F.anlass || "").trim(), ...(verm && verm !== v.kaeufer ? { vermerk: verm } : {}), mail, tel, frei: fr.frei };
+    const r = v.rech, gleich = r && (r.liefer || tagVon(v.zeit)) === e.liefer && r.adresse === e.adresse && r.anlass === e.anlass && (r.vermerk || "") === (e.vermerk || "") && r.mail === e.mail && r.tel === e.tel && JSON.stringify(r.frei) === JSON.stringify(e.frei);
     const neu = [];
     if (preisNeu && preisNeu.ref === v.id) neu.push(preisNeu);
     if (!gleich) neu.push(e);
