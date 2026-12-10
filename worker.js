@@ -48,6 +48,8 @@ async function tabelle(db) {
   await db.batch([
     db.prepare("CREATE TABLE IF NOT EXISTS eintraege (id TEXT PRIMARY KEY, zeit INTEGER NOT NULL, daten TEXT NOT NULL, angekommen INTEGER NOT NULL)"),
     db.prepare("CREATE TABLE IF NOT EXISTS teile (fid TEXT NOT NULL, nr INTEGER NOT NULL, daten TEXT NOT NULL, PRIMARY KEY (fid, nr))"),
+    // Index fir „just dat Neit“ (10.12.2026): Cloudflare zielt nëmmen déi gelies Zeilen, net méi d'ganz Tabell
+    db.prepare("CREATE INDEX IF NOT EXISTS eintraege_angekommen ON eintraege (angekommen)"),
   ]);
 }
 const FID = /^[A-Za-z0-9_-]{8,80}$/;
@@ -57,6 +59,17 @@ async function alle(db) {
   const out = [];
   for (const r of results || []) { try { out.push(JSON.parse(r.daten)); } catch {} }
   return out;
+}
+/* Ofgläich mat wéineg Liesen (10.12.2026): mat `seit` nëmmen Zeilen, déi zënterhier ukomm sinn (iwwer den Index); ouni `seit` alles.
+   `bis` = leschten „angekommen“ — d'App schéckt en d'nächst Kéier als `seit` (mat 2 Minutten Iwwerlappung, duebel gëtt iwwer d'id gefiltert). */
+async function stand(db, seit) {
+  const bisR = await db.prepare("SELECT MAX(angekommen) AS m FROM eintraege").first();
+  const bis = (bisR && bisR.m) || 0;
+  if (typeof seit !== "number" || !isFinite(seit)) return { eintraege: await alle(db), bis };
+  const { results } = await db.prepare("SELECT daten FROM eintraege WHERE angekommen > ? ORDER BY angekommen").bind(seit).all();
+  const out = [];
+  for (const r of results || []) { try { out.push(JSON.parse(r.daten)); } catch {} }
+  return { eintraege: out, bis, teil: true };
 }
 
 function pruefe(e) {
@@ -133,11 +146,17 @@ export default {
           await new Promise(r => setTimeout(r, 700));
           return new Response("Net fonnt.", { status: 404 });
         }
+        // 15 Minutten zwëschegespäichert (10.12.2026): Kalenner-Apps froen dacks no, all Kéier ganz Tabell liesen ass ze deier
+        const cache = typeof caches !== "undefined" ? caches.default : null, schl = new Request(req.url, { method: "GET" });
+        const fonnt = cache && await cache.match(schl).catch(() => null);
+        if (fonnt) return fonnt;
         await tabelle(env.DB);
-        return new Response(kalenderIcs(termineAus(await alle(env.DB))), {
-          headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store",
+        const res = new Response(kalenderIcs(termineAus(await alle(env.DB))), {
+          headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "public, max-age=900",
             "Content-Disposition": 'inline; filename="millebeier.ics"' },
         });
+        if (cache) await cache.put(schl, res.clone()).catch(() => {});
+        return res;
       }
     }
     if (req.method !== "POST") return antwort({ ok: true, app: "millebeier", db: !!env.DB, code: !!env.CODE, dateien: true, kalender: true });
@@ -162,9 +181,9 @@ export default {
       const jetzt = Date.now();
       const st = env.DB.prepare("INSERT OR IGNORE INTO eintraege (id, zeit, daten, angekommen) VALUES (?, ?, ?, ?)");
       if (b.eintraege.length) await env.DB.batch(b.eintraege.map(e => st.bind(e.id, Math.round(e.zeit), JSON.stringify(e), jetzt)));
-      return antwort({ eintraege: await alle(env.DB) });
+      return antwort(await stand(env.DB, b.seit));
     }
-    if (b.aktion === "liste") return antwort({ eintraege: await alle(env.DB) });
+    if (b.aktion === "liste") return antwort(await stand(env.DB, b.seit));
     if (b.aktion === "teil_hoch") {
       if (typeof b.fid !== "string" || !FID.test(b.fid) || !Number.isInteger(b.nr) || b.nr < 0 || b.nr > 200 ||
           typeof b.daten !== "string" || !b.daten.length || b.daten.length > 1400000) return antwort({ fehler: "Ongëltegt Stéck." }, 400);

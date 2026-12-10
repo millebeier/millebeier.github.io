@@ -445,7 +445,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
 <script>
 /* Adresse des Cloudflare-Workers. Leer = Probe-Modus (alles nur auf diesem Handy). */
 const WORKER_URL = "https://millebeier.rjtp6r9s9h.workers.dev/";
-const FASSUNG = "03.12.2026 a";
+const FASSUNG = "10.12.2026 a";
 
 /* === Logik === (kein DOM; test/logik.mjs schneidet diesen Block aus) */
 const LAGER = "Lager";
@@ -1510,6 +1510,12 @@ const PROBE = !WORKER_URL;
 
 let EIN = lade(SP, {});
 let SERVER = lade(SP_DATEN, []);
+/* Nur Neues abgleichen (vom Nutzer, 10.12.2026: Cloudflare-Grenze „rows_read“ fast erreicht — „so wenig abfragen wie möglich“): der Worker meldet
+   `bis` (letzter Eingang); das Handy fragt danach mit `seit` nur nach, was später ankam. Einmal je App-Start voll (falls etwas direkt in D1
+   gelöscht wurde). Alter Worker ohne `bis` → wie bisher immer alles. */
+const SP_BIS = "millebeier_v1_bis";
+let SERVER_BIS = lade(SP_BIS, null), VOLL_NOETIG = true;
+const UEBERLAPP_MS = 120000; /* 2 min Puffer gegen Uhr-Unterschiede der Worker; doppelt Geholtes fällt über die id raus */
 let AUSGANG = lade(SP_AUSGANG, []);
 let Z = rechne([]);
 let TAB = "haut"; // beim Öffnen immer die Startseite (vom Nutzer, Fassung j); EIN.tab merkt den letzten Reiter
@@ -1551,17 +1557,21 @@ async function abgleichen() {
   LAEUFT = true;
   try {
     let antwort, abgelehnt = [];
-    const uebernehmen = a => {
-      SERVER = a.eintraege || [];
-      const ids = new Set(SERVER.map(e => e.id));
+    const uebernehmen = (a, geschickt = []) => {
+      if (a.teil) { const da = new Set(SERVER.map(e => e.id)); for (const e of a.eintraege || []) if (!da.has(e.id)) { SERVER.push(e); da.add(e.id); }
+        SERVER.sort((x, y) => x.zeit - y.zeit || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)); }
+      else { SERVER = a.eintraege || []; VOLL_NOETIG = false; }
+      SERVER_BIS = typeof a.bis === "number" ? a.bis : null;
+      const ids = new Set([...SERVER.map(e => e.id), ...(a.teil ? geschickt : [])]); /* angenommen = gespeichert (INSERT OR IGNORE) */
       AUSGANG = AUSGANG.filter(e => !ids.has(e.id));
-      merke(SP_DATEN, SERVER); merke(SP_AUSGANG, AUSGANG);
+      merke(SP_DATEN, SERVER); merke(SP_AUSGANG, AUSGANG); merke(SP_BIS, SERVER_BIS);
     };
+    const seit = () => !VOLL_NOETIG && typeof SERVER_BIS === "number" ? { seit: SERVER_BIS - UEBERLAPP_MS } : {};
     do {
       const bündel = AUSGANG.filter(e => !abgelehnt.includes(e.id)).slice(0, 50);
-      if (!bündel.length) { antwort = await anfrage({ aktion: "liste" }); uebernehmen(antwort); break; }
+      if (!bündel.length) { antwort = await anfrage({ aktion: "liste", ...seit() }); uebernehmen(antwort); break; }
       const vorher = AUSGANG.length;
-      try { antwort = await anfrage({ aktion: "neu", eintraege: bündel }); uebernehmen(antwort);
+      try { antwort = await anfrage({ aktion: "neu", eintraege: bündel, ...seit() }); uebernehmen(antwort, bündel.map(e => e.id));
         // Bremse: nimmt der Server an, meldet die Einträge aber nicht zurück, nicht endlos neu schicken
         if (AUSGANG.length >= vorher) throw Object.assign(new Error("Server huet d'Agaben net zréckgemellt"), { status: 0 }); }
       catch (f) {
@@ -1569,7 +1579,7 @@ async function abgleichen() {
         // Ein Eintrag, den der Server nicht kennt (z. B. alter Worker), darf die anderen nicht aufhalten:
         // einzeln schicken, Abgelehntes bleibt im Ausgang.
         for (const e of bündel) {
-          try { uebernehmen(await anfrage({ aktion: "neu", eintraege: [e] })); }
+          try { uebernehmen(await anfrage({ aktion: "neu", eintraege: [e], ...seit() }), [e.id]); }
           catch (f2) { if (f2.status !== 400) throw f2; abgelehnt.push(e.id); }
         }
       }
@@ -1824,7 +1834,7 @@ function renderStart() {
       try {
         EIN.code = code;
         const a = await anfrage({ aktion: "liste" });
-        SERVER = a.eintraege || []; merke(SP_DATEN, SERVER);
+        SERVER = a.eintraege || []; merke(SP_DATEN, SERVER); SERVER_BIS = typeof a.bis === "number" ? a.bis : null; merke(SP_BIS, SERVER_BIS); VOLL_NOETIG = false;
         merke(SP, EIN); STATUS = { zuletzt: Date.now(), fehler: "" };
         neuRechnen(); document.activeElement.blur(); render();
       } catch (f) {
@@ -4343,7 +4353,7 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   if (TAB === "verkaufen" && FORM) FORM.meldung = null;
   EFORM = null; render(); window.scrollTo(0, 0);
 });
-$("#sync").onclick = () => { SYNC_AUF = !SYNC_AUF; renderSync(); };
+$("#sync").onclick = () => { SYNC_AUF = !SYNC_AUF; renderSync(); abgleichen(); }; /* Antippen = auch gleich abgleichen */
 $("#zurHaut").onclick = () => { if (!bereit()) return; TAB = "haut"; render(); window.scrollTo(0, 0); };
 $("#kalBtn").onclick = () => { TAB = "kalender"; KAL_BEREICH = "kalender"; A_INLINE = null; KALFORM = null; KAL_MELD = ""; render(); window.scrollTo(0, 0); };
 $("#zahnrad").onclick = () => { TAB = "einst"; EFORM = null; render(); window.scrollTo(0, 0); };
@@ -4399,7 +4409,8 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("online", abgleichen);
-setInterval(() => { if (document.visibilityState === "visible") abgleichen(); }, 20000);
+/* Kein Takt mehr (vom Nutzer, 10.12.2026: „so wenig abfragen wie möglich“): abgeglichen wird beim Öffnen, beim Zurückkommen in die App,
+   nach einem eigenen Eintrag, wenn das Netz wiederkommt und beim Antippen des Sync-Zeichens oben. */
 
 neuRechnen();
 render();

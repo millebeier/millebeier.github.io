@@ -35,6 +35,18 @@ ist("böse fid", s, 400);
 ist("Stück nur mit Code", s, 401);
 [s, j] = await post({ code: "hopfen", aktion: "liste" });
 ist("Stücke nicht in der Liste", j.eintraege.length, 3);
+// Nur Neues abgleichen (10.12.2026): mit `seit` nur Zeilen nach diesem Zeitpunkt, `bis` = letzter Eingang; Cloudflare zählt nur diese
+[s, j] = await post({ code: "hopfen", aktion: "liste" });
+ist("voll: bis mitgeschickt, nicht teil", [j.eintraege.length, typeof j.bis, !!j.teil], [3, "number", false]);
+const bis0 = j.bis;
+await new Promise(r => setTimeout(r, 5));
+await post({ code: "hopfen", aktion: "neu", eintraege: [{ ...e1, id: "dddddddd", zeit: 9 }] });
+let vorher = env.DB.gelesen;
+[s, j] = await post({ code: "hopfen", aktion: "liste", seit: bis0 });
+ist("seit: nur der neue Eintrag, teil", [j.eintraege.map(e => e.id), j.teil, j.bis > bis0], [["dddddddd"], true, true]);
+ist("seit: liest nur die neue Zeile (+ MAX)", env.DB.gelesen - vorher, 2);
+[s, j] = await post({ code: "hopfen", aktion: "neu", eintraege: [], seit: j.bis });
+ist("neu mit seit: nichts Neues", [j.eintraege.length, j.teil], [0, true]);
 // Kalender (seit 16.11.2026): Termine als .ics, Schlüssel aus dem Code, Bestellungen nicht
 const { createHash } = await import("node:crypto");
 const schl = createHash("sha256").update("millebeier-kalender:hopfen").digest("hex").slice(0, 32);

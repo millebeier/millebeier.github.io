@@ -419,6 +419,15 @@ beim Verkaufen/Livraison und „Fläsche beweegen“ an, solange jemand welche h
 - Bestand hängt am **Namen** — Leute nicht umbenennen, wenn sie Flaschen haben.
 - Offline: neue Einträge liegen in `millebeier_v1_ausgang`, bis der Worker sie hat; Einfügen ist
   idempotent (`INSERT OR IGNORE` über die id).
+- **So wenig abfragen wie möglich** (vom Nutzer, 10.12.2026, Fassung a — Anlass: Cloudflare-Mail „D1 operations nearing the daily cap“, 93 % von
+  5 Mio. rows_read). Vorher: jedes offene Handy alle 20 s **die ganze Tabelle** (und jedes Kalender-Abo bei jedem Abruf). Jetzt: **kein Takt**;
+  Abgleich nur beim Start, beim Zurückkommen in die App (`visibilitychange`), nach eigenem Eintrag, bei `online` und beim **Antippen des Sync-Zeichens**.
+  **Nur Neues:** Worker legt Index `eintraege_angekommen` an und antwortet mit `bis` (MAX angekommen); mit `seit` nur Zeilen danach (`stand()`,
+  `teil: true`); App schickt `seit = SERVER_BIS − 2 min` (`UEBERLAPP_MS`, gegen Uhr-Unterschiede; doppelt fällt über die id raus), mischt ein,
+  merkt `millebeier_v1_bis`; **einmal je App-Start voll** (`VOLL_NOETIG`), damit direkte D1-Änderungen (z. B. Storno gelöscht) ankommen.
+  Bei Delta-Antwort gilt alles Geschickte als angekommen (INSERT OR IGNORE). Alter Worker ohne `bis` → wie früher immer alles.
+  Kalender-.ics 15 min im Cache des Workers (`caches.default`). **Worker muss neu eingefügt werden.** Folge: Änderungen der anderen sieht man
+  erst beim Zurückkommen in die App oder nach Antippen von ✓ oben.
 - `WORKER_URL` = https://millebeier.rjtp6r9s9h.workers.dev/ (Cloudflare-Konto des Nutzers, eingerichtet 13.11.2026). Leer = Probe-Modus (alles nur im localStorage des Handys). Die Domain ist in der Cloud-Umgebung nicht freigegeben — prüfen kann nur der Nutzer.
 - Käufernamen: gleiche Schreibweise ohne Groß/klein wird zusammengefasst, beim Eintragen der
   bekannte Name übernommen.

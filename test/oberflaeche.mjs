@@ -107,6 +107,20 @@ ist("offline: übersteht Neuladen", await B.evaluate(() => AUSGANG.length), 2);
 SERVER_AN = true;
 await B.evaluate(() => abgleichen()); await warte(400);
 ist("wieder online: gesendet", await B.evaluate(() => AUSGANG.length), 0);
+// So wenig abfragen wie möglich (vom Nutzer, 10.12.2026): kein Takt, danach nur Neues
+{ /* Daten wie im echten Leben über Tage verteilt (im Test kam alles in derselben Minute an) */
+  const jetzt = Date.now(); [...DB.rows.values()].sort((x, y) => (y.angekommen || 0) - (x.angekommen || 0)).forEach((r, i) => { r.angekommen = jetzt - 3600e3 - i * 600e3; });
+  await B.evaluate(() => abgleichen()); await warte(300);
+  const vorher = DB.gelesen;
+  await B.evaluate(() => abgleichen()); await warte(300);
+  ist("Abgleich ohne Neues liest 2 Zeilen statt alle " + DB.rows.size, DB.gelesen - vorher, 2);
+  await A.evaluate(() => { VOLL_NOETIG = true; return abgleichen(); }); await warte(300); /* A: Zeiten oben künstlich verschoben → einmal voll, wie nach App-Start */
+  await A.evaluate(() => eintragen([{ art: "aufgabe", aid: "a-takt-test", text: "Takt-Test", fuer: ["All"] }])); await warte(400);
+  const nB = await B.evaluate(() => Z.liste.length); await warte(1500);
+  ist("ohne Anlass fragt B nicht nach (kein Takt)", await B.evaluate(() => Z.liste.length), nB);
+  await B.click("#sync"); await warte(400);
+  ist("Sync-Zeichen antippen holt das Neue", await B.evaluate(() => Z.liste.length), nB + 1);
+  await B.click("#sync"); await warte(200); }
 
 // A sieht den Stand von B
 await A.evaluate(() => abgleichen()); await warte(300);
@@ -174,7 +188,8 @@ ist("gleiche Fassung: nichts passiert", await B.locator("#neu").isVisible(), fal
   // Euer Fall: beim Server liegt noch der alte Import (4 Fl. zu Claude umgebucht) → einmalige Korrektur
   DB.rows.delete("alt26-bp-cw-fort");
   DB.rows.set("alt26-bp-cw", { id: "alt26-bp-cw", zeit: Date.parse("2026-01-24T12:00:00Z"), daten: JSON.stringify({ id: "alt26-bp-cw", zeit: Date.parse("2026-01-24T12:00:00Z"), durch: "Excel-Import", art: "bewegung", sorte: "Brown Porter 01/2026", n: 4, von: "Lager", an: "Claude" }) });
-  await Promise.all([C.evaluate(() => abgleichen()), D2.evaluate(() => abgleichen())]); await warte(1200);
+  /* direkt in der Datenbank geändert: das sieht ein Handy beim nächsten App-Start (voller Abgleich, seit 10.12.2026) */
+  await Promise.all([C.evaluate(() => { VOLL_NOETIG = true; return abgleichen(); }), D2.evaluate(() => { VOLL_NOETIG = true; return abgleichen(); })]); await warte(1200);
   await C.evaluate(() => abgleichen()); await warte(500);
   ist("Korrektur: Claude hat kein altes Porter mehr", await C.evaluate(() => [hat(Z, "Claude", "Brown Porter 01/2026"), Z.sorten["Brown Porter 01/2026"].abgang]), [0, 85]);
   ist("Korrektur genau einmal beim Server", ["alt26-bp-cw-storno", "alt26-bp-cw-fort"].map(k => DB.rows.has(k)), [true, true]);
